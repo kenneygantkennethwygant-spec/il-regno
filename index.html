@@ -572,7 +572,8 @@ function dopo0(){
   const sj=fetch("stato.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(s=>{STATO=ST=s}).catch(()=>{});
   Promise.all([sj,B&&B.provaLink?carica("ponte.js"):0]).then(()=>{statoNoto=true;aggiorna()});
   if(B)carica("continua.js");
-  ["visione.js","hls.min.js","archivio.js"].forEach(carica);
+  // archivio.js si aggancia a CONFIG_HLS di visione.js: parte solo dopo che visione.js è arrivato (se manca, i Mediaset restano senza archivio)
+  carica("hls.min.js"); carica("visione.js").then(ok=>{if(ok)carica("archivio.js")});
   fetch("guida.json").then(r=>r.json()).then(g=>{GUIDA=g;aggiorna()}).catch(()=>{});
 }
 ora();
