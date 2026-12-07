@@ -15,6 +15,8 @@
       const s=(ST[tipo]||{})[x.id], e=(PR[tipo]||{})[x.id];
       if(!e||!x.url||e.url!==x.url||typeof e.ok!=="boolean")return s;
       if(e.nuovo&&e.sostituisce===x.url&&https(e.nuovo))return{ok:true,nuovo:e.nuovo,sostituisce:x.url};   // rimando o sostituto trovato da qui: è ciò che apre il clic
+      // il canale del sito annuncia un indirizzo nuovo: vale anche se il vecchio da qui risponde ancora (bloccato dagli operatori, non da AdGuard), salvo che da qui sia già fallito
+      if(s&&s.fonte==="canale"&&s.nuovo&&s.sostituisce===x.url&&https(s.nuovo)&&!(Array.isArray(e.falliti)&&e.falliti.includes(host(s.nuovo))))return{ok:true,nuovo:s.nuovo,sostituisce:x.url};
       if(e.ok)return{ok:true};
       // l'indirizzo non va e da qui non c'è sostituto: vale quello di stato.json, salvo che da qui sia già stato provato e sia fallito
       const n=s&&s.nuovo&&s.sostituisce===x.url&&https(s.nuovo)&&!(Array.isArray(e.falliti)&&e.falliti.includes(host(s.nuovo)));
