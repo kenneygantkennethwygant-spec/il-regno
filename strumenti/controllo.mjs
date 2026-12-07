@@ -203,6 +203,27 @@ export const FONTI_UFFICIALI = {
   anime: { pagina: 'https://www.animeworlditalia.com', impronta: '<title>AnimeWorld' },
 };
 
+/**
+ * I siti che annunciano il cambio di indirizzo su un canale Telegram pubblico (id del sito -> pagina del canale, che si
+ * legge senza chiave né account). A differenza dell'elenco ufficiale vale anche quando il vecchio indirizzo risponde:
+ * un indirizzo bloccato in Italia dal server estero del controllo risponde ancora.
+ */
+export const FONTI_CANALE = {
+  film: 'https://t.me/s/streaming_community',
+  serie: 'https://t.me/s/streaming_community',
+};
+
+/** L'host annunciato dopo «Nuovo:» nell'ultimo messaggio del canale che ne ha uno, minuscolo, o null. Dei messaggi non si legge altro. */
+export function hostDaCanale(html) {
+  let host = null;
+  for (const pezzo of String(html || '').split('tgme_widget_message_text').slice(1)) {
+    const testo = pezzo.split('tgme_widget_message_footer')[0].replace(/<[^>]*>/g, ' ');
+    const m = /Nuovo:\s*([a-z0-9-]+(?:\.[a-z0-9-]+)+)/i.exec(testo);
+    if (m) host = m[1].toLowerCase();
+  }
+  return host;
+}
+
 /** Gli host dei soli link `<a href>` di una pagina, puliti (https, solo lettere cifre trattini e punti, nessuna porta né utente), minuscoli, senza ripetizioni, in ordine di pagina. Il testo e gli altri elementi non contano. */
 export function hostDaLink(html) {
   const host = [];
@@ -431,6 +452,52 @@ async function daElencoUfficiale(url, fonte) {
   return null;
 }
 
+/**
+ * L'indirizzo che il canale del sito annuncia al posto di `url`, o null. Vale solo un host con lo stesso nome esatto
+ * dell'indirizzo dei dati (cambia la sola estensione) e diverso dal suo, che risponde 200 senza rimandare altrove, o 403
+ * (dall'estero questi siti rifiutano i server: non verificabile, e Muflone lo riprova da casa).
+ */
+async function daCanale(url, pagina) {
+  const canale = await conRiprova(() => prendi(pagina, TEMPO_SITO, 262144));
+  if (canale.errore || canale.stato !== 200) return null;
+  const host = hostDaCanale(canale.corpo);
+  if (!host || host.replace(/^www\./, '') === hostDi(url) || !nomeUguale(url, `https://${host}/`)) return null;
+  const nuovo = indirizzoSostituto(url, host);
+  const r = await conRiprova(() => prendi(nuovo, TEMPO_SITO));
+  if (r.errore) return null;
+  if (r.stato === 403) return nuovo;
+  let stessoHost = false;
+  try { stessoHost = hostDi(r.finale) === hostDi(nuovo); } catch { /* indirizzo illeggibile: non vale */ }
+  return r.stato === 200 && stessoHost ? nuovo : null;
+}
+
+/** La voce di un sito con il sostituto annunciato dal canale: il giudizio sul vecchio indirizzo non conta più (un «non risponde» diventa «non verificabile»). */
+const voceDaCanale = (voce, url, nuovo) => ({ ok: voce && voce.ok === true ? true : null, nuovo, sostituisce: url, fonte: 'canale' });
+
+/**
+ * Giro corto, ogni mezz'ora: guarda solo i canali Telegram dei siti e ritocca in stato.json le sole voci di quei siti.
+ * Scrive il file solo se un indirizzo annunciato è cambiato, così non nasce un salvataggio a ogni giro.
+ */
+async function soloIndirizzi() {
+  const percorso = join(dirname(fileURLToPath(import.meta.url)), '..', 'stato.json');
+  const stato = JSON.parse(readFileSync(percorso, 'utf8'));
+  const v2 = await leggiV2();
+  if (!v2 || !Array.isArray(v2.siti)) throw new Error('v2 non c\'è o non ha i siti');
+  stato.siti = stato.siti || {};
+  let cambiato = false;
+  for (const s of v2.siti) {
+    if (!Object.hasOwn(FONTI_CANALE, s.id)) continue;
+    const nuovo = await daCanale(s.url, FONTI_CANALE[s.id]).catch(() => null);
+    const voce = stato.siti[s.id];
+    if (!nuovo || (voce && voce.nuovo === nuovo && voce.sostituisce === s.url)) continue;
+    stato.siti[s.id] = voceDaCanale(voce, s.url, nuovo);
+    cambiato = true;
+    console.log(`${s.id}: il canale annuncia ${nuovo} al posto di ${s.url}`);
+  }
+  if (cambiato) writeFileSync(percorso, JSON.stringify(stato) + '\n');
+  else console.log('Nessun indirizzo nuovo dai canali.');
+}
+
 /** Prova un sito; se ieri era stato sostituito da sé e oggi il vecchio indirizzo non risponde, prova anche il nuovo ricordato. */
 async function controllaSiti(siti, statoIeri) {
   const prova = async (url) => {
@@ -446,6 +513,10 @@ async function controllaSiti(siti, statoIeri) {
     if (voce.ok === false && Object.hasOwn(FONTI_UFFICIALI, s.id)) {
       const nuovo = await daElencoUfficiale(s.url, FONTI_UFFICIALI[s.id]).catch(() => null);
       if (nuovo) voce = { ok: true, nuovo, sostituisce: s.url, fonte: 'ufficiale' };
+    }
+    if (Object.hasOwn(FONTI_CANALE, s.id)) {
+      const nuovo = await daCanale(s.url, FONTI_CANALE[s.id]).catch(() => null);
+      if (nuovo) voce = voceDaCanale(voce, s.url, nuovo);
     }
     return { id: s.id, voce, dettaglio };
   });
@@ -566,5 +637,5 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((e) => { console.error(`Controllo fallito: ${msg(e)}`); process.exit(1); });
+  (process.argv.includes('--solo-indirizzi') ? soloIndirizzi() : main()).catch((e) => { console.error(`Controllo fallito: ${msg(e)}`); process.exit(1); });
 }

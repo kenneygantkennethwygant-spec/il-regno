@@ -279,7 +279,7 @@ function oraProva() {
 function descrivi(v, url) {
   if (!v) return "non controllato";
   if (v.nuovo && v.sostituisce === url)
-    return "sostituito da sé con " + v.nuovo + " (" + (v.fonte === "ufficiale" ? "elenco ufficiale del sito" : "rimando del vecchio indirizzo") + ")";
+    return "sostituito da sé con " + v.nuovo + " (" + (v.fonte === "ufficiale" ? "elenco ufficiale del sito" : v.fonte === "canale" ? "canale Telegram del sito" : "rimando del vecchio indirizzo") + ")";
   if (v.nuovo && !v.sostituisce && v.nuovo !== url) return "rimanda a " + v.nuovo;
   return v.ok === false ? "non risponde" : v.ok === true ? "risponde" : "non verificabile";
 }

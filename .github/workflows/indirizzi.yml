@@ -1,0 +1,42 @@
+name: Indirizzi dai canali
+
+# Ogni mezz'ora guarda il canale Telegram pubblico dei siti che cambiano indirizzo e, se ne annuncia uno nuovo, lo scrive
+# in stato.json: la pagina apre quello al posto dell'indirizzo dei dati. Nessun segreto. GitHub può far partire i giri
+# a orario con ritardo, anche di decine di minuti.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: controllo
+  cancel-in-progress: false
+
+jobs:
+  indirizzi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IL_REGNO_DB: https://il-regno-app-default-rtdb.europe-west1.firebasedatabase.app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Indirizzi annunciati dai canali
+        run: node strumenti/controllo.mjs --solo-indirizzi
+      - name: Salva stato.json
+        run: |
+          git config user.name "controllo-giornaliero"
+          git config user.email "controllo-giornaliero@users.noreply.github.com"
+          git add stato.json
+          if git diff --cached --quiet; then
+            echo "Nessuna novità da salvare."
+          else
+            git commit -m "Indirizzo nuovo annunciato dal canale del sito"
+            git pull --rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
