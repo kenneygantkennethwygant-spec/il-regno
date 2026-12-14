@@ -103,7 +103,7 @@ input:focus{outline:2px solid var(--red);outline-offset:0}
 // Accesso e dati via REST (nessun SDK). Le credenziali restano solo in memoria della pagina.
 var DB = "https://il-regno-app-default-rtdb.europe-west1.firebasedatabase.app";
 var KEY = "AIzaSyByxULPVAzJObzhfDweMDw0Qtx1OumR_Bo";
-var S = { auth: null, data: null, orig: "", etag: null, stato: null, prova: null, view: "login", edit: null, conferma: null, scroll: 0, timer: null, occupato: false, daVerificare: false };
+var S = { base: null, bozza: null, auth: null, data: null, orig: "", etag: null, stato: null, prova: null, view: "login", edit: null, conferma: null, scroll: 0, timer: null, occupato: false, daVerificare: false };
 
 function h(tag, attrs) {
   var el = document.createElement(tag);
@@ -143,9 +143,18 @@ function mkId(nome, lista) {
 }
 
 /* ---------------- accesso ---------------- */
+// Il limite include il corpo della risposta. Una risposta tardiva non può più aggiornare la pagina.
+function richiesta(url, opzioni, leggi) {
+  var controller = new AbortController(), timer;
+  opzioni.signal = controller.signal;
+  var limite = new Promise(function (_, rifiuta) {
+    timer = setTimeout(function () { rifiuta(new Error("tempo")); controller.abort(); }, 15000);
+  });
+  return Promise.race([fetch(url, opzioni).then(leggi), limite]).finally(function () { clearTimeout(timer); });
+}
 function postJson(url, body, form) {
-  return fetch(url, { method: "POST", headers: { "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json" }, body: body })
-    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); });
+  return richiesta(url, { method: "POST", headers: { "Content-Type": form ? "application/x-www-form-urlencoded" : "application/json" }, body: body },
+    function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); });
 }
 function prendiToken(idToken, refreshToken, scad) {
   var s = parseInt(scad, 10) || 3600;
@@ -165,14 +174,18 @@ function accedi(email, pwd) {
         S.auth = null; prendiToken(r.j.idToken, r.j.refreshToken, r.j.expiresIn);
         setMsg("");
         if (S.data) { S.view = "lista"; render(); return; }
-        return carica().then(function (ok) { if (ok) { S.view = "lista"; } render(); });
+        return carica().then(function (ok) {
+          if (ok) S.view = "lista";
+          if (ok === "attesa") setMsg("Tempo scaduto per lo stato dei link.", "err");
+          render();
+        });
       }
       var code = String((r.j.error && r.j.error.message) || "");
       if (/TOO_MANY_ATTEMPTS/.test(code)) setMsg("Troppi tentativi: riprova tra qualche minuto", "err");
       else if (/USER_DISABLED/.test(code)) setMsg("Utente disattivato", "err");
       else if (r.status === 400) setMsg("Email o password errate", "err");
       else setMsg("Accesso non riuscito (" + (code || r.status) + ")", "err");
-    }, function () { S.occupato = false; setMsg("Nessuna connessione", "err"); });
+    }, function () { S.occupato = false; setMsg("Nessuna connessione o tempo di attesa scaduto", "err"); });
 }
 function rinnova() {
   if (!S.auth) return Promise.resolve(false);
@@ -181,9 +194,9 @@ function rinnova() {
     .then(function (r) {
       if (r.ok && r.j.id_token) { prendiToken(r.j.id_token, r.j.refresh_token || S.auth.refreshToken, r.j.expires_in); return true; }
       S.auth = null; S.view = "login"; render(); setMsg("Sessione scaduta: accedi di nuovo", "err"); return false;
-    }, function () { setMsg("Nessuna connessione", "err"); return false; });
+    }, function () { setMsg("Nessuna connessione o tempo di attesa scaduto", "err"); return false; });
 }
-function esci() { clearTimeout(S.timer); S.auth = null; S.data = null; S.orig = ""; S.etag = null; S.view = "login"; setMsg(""); render(); }
+function esci() { clearTimeout(S.timer); S.auth = null; S.data = S.base = S.bozza = null; S.orig = ""; S.etag = null; S.view = "login"; setMsg(""); render(); }
 
 /* ---------------- dati ---------------- */
 function normalizza(d) {
@@ -195,86 +208,129 @@ function normalizza(d) {
     return true;
   });
 }
-// Firebase può restituire le proprietà di una voce in ordine diverso. L'ordine delle liste invece conta.
+// Firebase può restituire la stessa lista come oggetto. Contano le chiavi, anche se rade.
+// Un indice nullo è un buco e una lista vuota può sparire alla rilettura.
 function confrontabile(d) {
   return JSON.stringify(d, function (k, v) {
-    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    if (!v || typeof v !== "object") return v;
     var o = Object.create(null);
-    Object.keys(v).sort().forEach(function (nome) { o[nome] = v[nome]; });
+    Object.keys(v).sort().forEach(function (nome) {
+      if (v[nome] !== null) o[nome] = v[nome];
+    });
+    if (v !== d && !Object.keys(o).length) return undefined;
     return o;
   });
 }
-function carica() {
-  return fetch(DB + "/v2.json", { headers: { "X-Firebase-ETag": "true" }, cache: "no-store" }).then(function (r) {
-    if (!r.ok) { setMsg("Lettura non riuscita (" + r.status + ")", "err"); return false; }
-    var etag = r.headers.get("ETag");
-    return r.json().then(function (d) {
-      if (!normalizza(d)) { setMsg("Dati ricevuti non validi", "err"); return false; }
-      S.data = d; S.orig = JSON.stringify(d); S.etag = etag; S.daVerificare = false; S.conferma = null;
-      return fetch("stato.json", { cache: "no-store" }).then(function (x) { return x.ok ? x.json() : null; }).catch(function () { return null; })
-        .then(function (st) { S.stato = st; S.prova = provaDispositivo(); return true; });
+var toccati = new WeakMap();
+function daInviare() {
+  // Lavora su una copia. Anche se la validazione fallisce la bozza resta intatta.
+  var d = JSON.parse(JSON.stringify(S.data));
+  ["canali", "siti", "gruppi"].forEach(function (tipo) {
+    var lista = d[tipo], base = S.base && S.base[tipo];
+    if (!lista) return;
+    if (tipo !== "gruppi") lista.forEach(function (voce, i) {
+      var campi = toccati.get(S.data[tipo][i]);
+      if (campi) campi.forEach(function (k) { voce[k] = voce[k].trim(); });
     });
-  }).catch(function () { setMsg("Lettura non riuscita", "err"); return false; });
+    if (!base || Array.isArray(base)) return;
+    var chiavi = Object.keys(base).sort(function (a, b) { return a - b; });
+    var ultima = Math.max(-1, ...chiavi.map(Number).filter(Number.isFinite));
+    d[tipo] = Object.create(null);
+    lista.forEach(function (voce, i) {
+      d[tipo][i < chiavi.length ? chiavi[i] : ++ultima] = voce;
+    });
+  });
+  return d;
+}
+function leggiDati() {
+  return richiesta(DB + "/v2.json", { headers: { "X-Firebase-ETag": "true" }, cache: "no-store" }, async function (r) {
+    if (!r.ok) throw new Error();
+    var base = await r.json(), d = JSON.parse(JSON.stringify(base));
+    if (!normalizza(d)) throw new Error();
+    return { base: base, data: d, etag: r.headers.get("ETag") };
+  });
+}
+async function carica(inviati) {
+  var lettura;
+  try { lettura = await leggiDati(); }
+  catch (e) { setMsg("Lettura non riuscita o tempo di attesa scaduto", "err"); return false; }
+  if (inviati && confrontabile(lettura.base) !== confrontabile(inviati)) return "diversi";
+  S.base = lettura.base; S.data = lettura.data; S.orig = JSON.stringify(S.data);
+  S.etag = lettura.etag; S.daVerificare = false; S.conferma = null;
+  var esito = true;
+  try {
+    S.stato = await richiesta("stato.json", { cache: "no-store" }, function (r) { return r.ok ? r.json() : null; });
+  } catch (e) {
+    S.stato = null;
+    if (e.message === "tempo") esito = "attesa";
+  }
+  S.prova = provaDispositivo(); return esito;
 }
 function libera() { S.occupato = false; render(); }
 function ricarica() {
   if (S.occupato || (dirty() && !confirm("Ricaricare i dati e perdere le modifiche non salvate?"))) return;
   S.occupato = true; setMsg("Carico…"); render();
-  return carica().then(function (ok) { if (ok) setMsg("Dati ricaricati"); }).finally(libera);
+  return carica().then(function (ok) {
+    if (ok) setMsg(ok === "attesa" ? "Dati ricaricati. Tempo scaduto per lo stato dei link." : "Dati ricaricati");
+  }).finally(libera);
 }
-function salva() {
+async function salva() {
   if (S.occupato) return;
   if (!dirty()) { setMsg("Nessuna modifica da salvare"); return; }
-  toArr(S.data.canali).concat(toArr(S.data.siti)).forEach(function (e) {
-    if (e) ["nome", "url", "sigla"].forEach(function (k) { if (typeof e[k] === "string" && e[k] !== e[k].trim()) e[k] = e[k].trim(); });
+  var inviati = daInviare();
+  var bad = toArr(inviati.canali).concat(toArr(inviati.siti)).filter(function (e) {
+    return !e || !String(e.nome || "").trim() || !/^https?:\/\/\S+$/.test(String(e.url || "").trim());
   });
-  var bad = toArr(S.data.canali).concat(toArr(S.data.siti)).filter(function (e) { return !e || !String(e.nome || "").trim() || !/^https?:\/\/\S+$/.test(String(e.url || "")); });
   if (bad.length) { setMsg("Ci sono voci senza nome o senza indirizzo valido", "err"); return; }
   S.occupato = true; setMsg("Salvo…"); render();
-  var pronto = (S.auth.exp - Date.now() / 1000 < S.auth.margine + 30) ? rinnova() : Promise.resolve(true);
-  return pronto.then(function (ok) {
-    if (!ok) return;
-    // Senza ETag, o dopo una rilettura fallita, verifica la base senza toccare la bozza.
-    var controllo = S.etag && !S.daVerificare ? Promise.resolve(true) :
-      fetch(DB + "/v2.json", { headers: { "X-Firebase-ETag": "true" }, cache: "no-store" }).then(function (r) {
-        if (!r.ok) throw new Error();
-        return r.json().then(function (d) {
-          if (!normalizza(d)) throw new Error();
-          if (confrontabile(d) !== confrontabile(JSON.parse(S.orig))) return false;
-          S.etag = r.headers.get("ETag");
-          return true;
-        });
-      });
-    return controllo.then(function (uguale) {
-      if (!uguale) return 412;
-      var hd = { "Content-Type": "application/json" };
-      if (S.etag) hd["if-match"] = S.etag;
-      return fetch(DB + "/v2.json?auth=" + encodeURIComponent(S.auth.idToken), { method: "PUT", headers: hd, body: JSON.stringify(S.data) })
-        .then(function (r) { return r.status; });
-    }).then(function (st) {
-      if (st === 412) {
-        if (S.daVerificare) {
-          setMsg("I dati sono cambiati. Ho tenuto la bozza. Copia le modifiche prima di ricaricare.", "err");
-          return;
-        }
-        setMsg("I dati sono cambiati, ricarico", "err");
-        return carica().then(function (letto) {
-          if (!letto) { S.daVerificare = true; setMsg("Dati cambiati. Rilettura fallita, bozza conservata.", "err"); }
-        });
+  try {
+    if (S.auth.exp - Date.now() / 1000 < S.auth.margine + 30 && !await rinnova()) return;
+    var st;
+    if (!S.etag || S.daVerificare) {
+      var attuali = await leggiDati();
+      if (confrontabile(attuali.base) !== confrontabile(S.base || JSON.parse(S.orig))) st = 412;
+      else S.etag = attuali.etag;
+    }
+    if (!st) {
+      if (!S.etag) { setMsg("Manca la versione dei dati. Bozza conservata, riprova.", "err"); return; }
+      st = await richiesta(DB + "/v2.json?auth=" + encodeURIComponent(S.auth.idToken), {
+        method: "PUT", headers: { "Content-Type": "application/json", "if-match": S.etag }, body: JSON.stringify(inviati)
+      }, function (r) { return r.status; });
+    }
+    if (st === 412) {
+      if (S.daVerificare) {
+        setMsg("I dati sono cambiati. Ho tenuto la bozza. Copia le modifiche prima di ricaricare.", "err");
+        return;
       }
-      if (st === 401 || st === 403) { setMsg("Il database rifiuta la scrittura (permesso negato)", "err"); return; }
-      if (st < 200 || st > 299) { setMsg("Salvataggio non riuscito (" + st + ")", "err"); return; }
-      // La scrittura è confermata. L'ETag precedente è ormai vecchio e causerebbe un falso conflitto al prossimo Salva.
-      S.orig = JSON.stringify(S.data); S.etag = null; S.daVerificare = true;
-      return carica().then(function (letto) {
-        if (letto) setMsg("Salvato", "ok");
-        else setMsg("Scrittura riuscita. Rilettura fallita, ho tenuto i dati inviati.", "err");
-      });
-    });
-  }).catch(function () {
+      setMsg("I dati sono cambiati, ricarico", "err");
+      var bozza = S.data, letto = await carica();
+      if (!letto) {
+        S.daVerificare = true;
+        setMsg("Dati cambiati. Rilettura fallita o tempo scaduto, bozza conservata.", "err");
+      } else {
+        S.bozza = bozza;
+        setMsg("I dati sono cambiati, ricarico. Puoi ricopiare le modifiche dalla bozza in cima alla pagina." +
+          (letto === "attesa" ? " Tempo scaduto per lo stato dei link." : ""), "err");
+      }
+      return;
+    }
+    if (st === 401 || st === 403) { setMsg("Il database rifiuta la scrittura (permesso negato)", "err"); return; }
+    if (st < 200 || st > 299) { setMsg("Salvataggio non riuscito (" + st + ")", "err"); return; }
+    S.etag = null; S.daVerificare = true;
+    var esito = await carica(inviati);
+    if (esito === "diversi") {
+      setMsg("Qualcun altro ha cambiato i dati nel frattempo. Ho tenuto la bozza. Copia le modifiche prima di ricaricare.", "err");
+    } else if (!esito) {
+      S.base = inviati; S.orig = JSON.stringify(S.data);
+      setMsg("Scrittura riuscita. Rilettura fallita o tempo scaduto, ho tenuto i dati inviati.", "err");
+    } else {
+      S.bozza = null;
+      setMsg(esito === "attesa" ? "Salvato. Tempo scaduto per lo stato dei link." : "Salvato", "ok");
+    }
+  } catch (e) {
     S.daVerificare = true;
-    setMsg("Salvataggio non confermato. Ho tenuto la bozza.", "err");
-  }).finally(libera);
+    setMsg("Salvataggio non confermato. " + (e.message === "tempo" ? "Tempo scaduto. " : "") + "Ho tenuto la bozza.", "err");
+  } finally { libera(); }
 }
 
 /* ---------------- stato dei link ---------------- */
@@ -399,7 +455,12 @@ function segnaModifiche() {
 function campoTesto(e, k, nome, cls) {
   var inp = h("input", { type: "text", class: cls, "aria-label": nome, placeholder: nome, autocomplete: "off", autocapitalize: "none", spellcheck: "false" });
   inp.value = e[k] == null ? "" : String(e[k]);
-  inp.oninput = function () { e[k] = this.value; segnaModifiche(); };
+  inp.oninput = function () {
+    e[k] = this.value;
+    if (!toccati.has(e)) toccati.set(e, new Set());
+    toccati.get(e).add(k);
+    segnaModifiche();
+  };
   return inp;
 }
 function campoScelta(cls, nome, opzioni, corrente, cambia) {
@@ -436,6 +497,18 @@ function scheda(tipo, e, i, gruppi) {
 }
 function vistaLista() {
   var d = S.data, app = h("div"), canali = toArr(d.canali), siti = toArr(d.siti);
+  if (S.bozza) {
+    var copia = h("details", { id: "bozza" }, h("summary", null, "Apri la tua bozza e ricopia le modifiche nelle schede aggiornate"));
+    ["siti", "canali"].forEach(function (tipo) {
+      copia.appendChild(h("h3", null, tipo === "siti" ? "Siti" : "Canali"));
+      toArr(S.bozza[tipo]).forEach(function (e) {
+        if (!e) return;
+        copia.appendChild(h("p", { style: "white-space:pre-wrap;overflow-wrap:anywhere" },
+          [e.nome, e.url, e.gruppo, e.sigla, e.pillola, e.rai == null ? "" : e.rai ? "Rai: sì" : "Rai: no"].filter(Boolean).join("\n")));
+      });
+    });
+    app.appendChild(copia);
+  }
   var p = pannelloProblemi(); if (p) app.appendChild(p);
   app.appendChild(h("h2", null, "Siti ", h("small", null, siti.length), h("button", { class: "btn", onclick: function () { apriNuovo("siti"); } }, "+ Aggiungi sito")));
   siti.forEach(function (e, i) { if (e) app.appendChild(scheda("siti", e, i)); });

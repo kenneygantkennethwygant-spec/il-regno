@@ -179,7 +179,8 @@ function aspettaDati(k){
   (function giro(){
     const ora=Date.now(), n=ora-t0;
     if(ora-(dato||t0)>=8e3||n>=4e4)return fallito(k,"V02");
-    $("#lenta").hidden=n<1e4||ricon;
+    if(testi.caricamento)$("#lenta").textContent=n<1e4?testi.caricamento:testi.lenta;
+    $("#lenta").hidden=ricon||(!testi.caricamento&&n<1e4);
     entro(giro,500);
   })();
 }
@@ -204,7 +205,7 @@ function chiediSky(c,k){
 // il video è partito: si fermano i controlli di tempo dell'apertura
 function partito(k){
   tm.forEach(clearTimeout); tm=[]; $("#lenta").hidden=true;
-  avviato=true; V.onerror=()=>guasto(k); vigila(); aggiornaPausa(); aggiornaTempo();
+  avviato=true; V.onerror=()=>erroreVideo(k); vigila(); aggiornaPausa(); aggiornaTempo();
 }
 // pausa: «In pausa» resta sullo schermo finché dura, chiunque l'abbia data (anche il tasto Play/Pausa di Muflone, che ferma il video);
 // dopo 30 s compare «In diretta» e resta fino a che non si usa, si cambia canale o si chiude. Non è una pausa mentre il canale
@@ -232,10 +233,16 @@ function vigila(){
     const t=V.currentTime, prima=vigilato;
     vigilato=t;
     // uno spostamento nel tempo non è una caduta, fino a 15 s
+    if(opzioni.controllaDiretta&&V.ended){voluta=false; cade(tok); return}
     if(V.paused||V.ended||prima===null||V.seeking&&Date.now()-salto<15000){fermi=0; return}
     if(t!==prima){fermi=0; if(ricon)provvisorio(t); return}
-    if(++fermi>=6&&Date.now()-pezzo>3000){fermi=0; cade(tok)}
+    if(++fermi>=6&&(Date.now()-pezzo>3000||opzioni.controllaDiretta&&fermi>=12)){fermi=0; cade(tok)}
   },1000);
+}
+function erroreVideo(k){
+  if(k!==tok)return;
+  if(opzioni.recuperaHls)daHls=true; // anche dopo la prima immagine, riapri con hls.js
+  guasto(k);
 }
 const guasto=k=>avviato?cade(k):fallito(k,"V02");
 // caduta: «Riconnessione…» e il flusso riaperto da capo a 0, 5 e 10 s (per Rai un indirizzo nuovo ogni volta: il gettone scade).
@@ -281,8 +288,9 @@ function provvisorio(t){
 }
 // un tentativo ha dato di nuovo l'immagine
 function ripreso(k){
-  tm.forEach(clearTimeout); tm=[]; V.onerror=()=>guasto(k);
+  tm.forEach(clearTimeout); tm=[]; V.onerror=()=>erroreVideo(k);
   provvisorio(V.currentTime);
+  if(opzioni.controllaDiretta)aggiornaPausa();
 }
 function suHls(url,k){
   daHls=true;
@@ -291,7 +299,15 @@ function suHls(url,k){
     if(!Hls.isSupported())return fallito(k,"V01");
     hls=new Hls(CONFIG_HLS);
     hls.on(Hls.Events.FRAG_LOADED,(e,d)=>{dato=Date.now(); if(d.frag.type=="main")pezzo=dato});
-    hls.on(Hls.Events.ERROR,(e,d)=>{if(d.fatal)guasto(k)});
+    let rete=false, media=false;
+    hls.on(Hls.Events.ERROR,(e,d)=>{
+      if(k!==tok||!d.fatal)return;
+      if(opzioni.recuperaHls&&!avviato){
+        if(!rete&&d.type===Hls.ErrorTypes.NETWORK_ERROR){rete=true; hls.startLoad(); return}
+        if(!media&&d.type===Hls.ErrorTypes.MEDIA_ERROR){media=true; hls.recoverMediaError(); return}
+      }
+      guasto(k);
+    });
     hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,riapplicaAudio);
     hls.on(Hls.Events.AUDIO_TRACK_SWITCHED,aggiornaAudio);
     V.onerror=()=>guasto(k);

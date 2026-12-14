@@ -130,7 +130,8 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 /* Lingua ricordata: l'unica chiave che questa pagina scrive (ilregno.lingua, solo sua); la casa italiana la legge all'apertura e viene qui, «Italiano» la toglie. */
 try{localStorage.setItem("ilregno.lingua","tr")}catch(e){}
 const $=s=>document.querySelector(s), M=$("#modal");
-window.canaliTV={testi:{
+window.canaliTV={recuperaHls:true,controllaDiretta:true,testi:{
+  caricamento:"Yükleniyor…",
   pausa:"Duraklat",riprendi:"Devam et",fermo:"Duraklatıldı",riconnessione:"Yeniden bağlanılıyor…",lenta:"Bağlantı yavaş, yükleniyor…",
   audio:"Ses",ricomincia:"Baştan izle",diretta:"Canlı yayına dön",vivo:"● Canlı",ritardo:t=>t.replace(" min"," dk").replace(" s"," sn")+" geride",
   riprova:"Tekrar dene",chiudi:"Kapat",errore:(nome,k)=>nome+" şu anda kullanılamıyor (kod "+k+")",
@@ -155,7 +156,7 @@ function guarda(c){
   if(!M.classList.contains("open"))pos=scrollY;
   cur=c;
   M.className="open"; document.body.classList.add("pl"); document.documentElement.classList.add("pl");
-  $("#titolo").textContent=c.nome;
+  $("#titolo").textContent=c.nome+" · "+canaliTV.testi.caricamento;
   const fine=ok=>{
     if(atteso!==id)return;
     clearTimeout(id); atteso=0;

@@ -470,7 +470,8 @@ function apri(tipo,id){
   const o=trova(tipo,id); if(!o)return;
   if(tipo==="canale")return guarda(o);
   recenti(tipo,id);
-  if(o.url)location.href=indirizzo(o);
+  const url=o.url&&indirizzo(o);
+  if(htt(url))location.href=url;
 }
 let segnato=null, fonte=null;
 $("#video").addEventListener("playing",()=>{
