@@ -103,10 +103,12 @@ input:focus{outline:2px solid var(--red);outline-offset:0}
 // Accesso e dati via REST (nessun SDK). Le credenziali restano solo in memoria della pagina.
 var DB = "https://il-regno-app-default-rtdb.europe-west1.firebasedatabase.app";
 var KEY = "AIzaSyByxULPVAzJObzhfDweMDw0Qtx1OumR_Bo";
-var S = { auth: null, data: null, orig: "", etag: null, stato: null, prova: null, view: "login", edit: null, conferma: null, scroll: 0, timer: null, occupato: false };
+var S = { auth: null, data: null, orig: "", etag: null, stato: null, prova: null, view: "login", edit: null, conferma: null, scroll: 0, timer: null, occupato: false, daVerificare: false };
 
 function h(tag, attrs) {
   var el = document.createElement(tag);
+  // Anche i comandi nelle schede, negli avvisi e nella barra. render() li ricrea a operazione finita.
+  if (S.occupato && (tag === "input" || tag === "select" || tag === "button")) el.disabled = true;
   for (var k in attrs || {}) {
     var v = attrs[k];
     if (v == null || v === false) continue;
@@ -184,22 +186,44 @@ function rinnova() {
 function esci() { clearTimeout(S.timer); S.auth = null; S.data = null; S.orig = ""; S.etag = null; S.view = "login"; setMsg(""); render(); }
 
 /* ---------------- dati ---------------- */
+function normalizza(d) {
+  if (!d || typeof d !== "object" || Array.isArray(d) || !(d.canali || d.siti || d.gruppi)) return false;
+  return ["canali", "siti", "gruppi"].every(function (k) {
+    if (d[k] === undefined || Array.isArray(d[k])) return true;
+    if (!d[k] || typeof d[k] !== "object") return false;
+    d[k] = toArr(d[k]);
+    return true;
+  });
+}
+// Firebase può restituire le proprietà di una voce in ordine diverso. L'ordine delle liste invece conta.
+function confrontabile(d) {
+  return JSON.stringify(d, function (k, v) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    var o = Object.create(null);
+    Object.keys(v).sort().forEach(function (nome) { o[nome] = v[nome]; });
+    return o;
+  });
+}
 function carica() {
   return fetch(DB + "/v2.json", { headers: { "X-Firebase-ETag": "true" }, cache: "no-store" }).then(function (r) {
     if (!r.ok) { setMsg("Lettura non riuscita (" + r.status + ")", "err"); return false; }
     var etag = r.headers.get("ETag");
     return r.json().then(function (d) {
-      if (d === null || typeof d !== "object") { setMsg("Nel database non c'è ancora v2: serve la migrazione", "err"); return false; }
-      if (d.canali !== undefined && !Array.isArray(d.canali)) d.canali = toArr(d.canali);
-      if (d.siti !== undefined && !Array.isArray(d.siti)) d.siti = toArr(d.siti);
-      if (d.gruppi !== undefined && !Array.isArray(d.gruppi)) d.gruppi = toArr(d.gruppi);
-      S.data = d; S.orig = JSON.stringify(d); S.etag = etag;
+      if (!normalizza(d)) { setMsg("Dati ricevuti non validi", "err"); return false; }
+      S.data = d; S.orig = JSON.stringify(d); S.etag = etag; S.daVerificare = false; S.conferma = null;
       return fetch("stato.json", { cache: "no-store" }).then(function (x) { return x.ok ? x.json() : null; }).catch(function () { return null; })
         .then(function (st) { S.stato = st; S.prova = provaDispositivo(); return true; });
     });
-  }, function () { setMsg("Nessuna connessione", "err"); return false; });
+  }).catch(function () { setMsg("Lettura non riuscita", "err"); return false; });
+}
+function libera() { S.occupato = false; render(); }
+function ricarica() {
+  if (S.occupato || (dirty() && !confirm("Ricaricare i dati e perdere le modifiche non salvate?"))) return;
+  S.occupato = true; setMsg("Carico…"); render();
+  return carica().then(function (ok) { if (ok) setMsg("Dati ricaricati"); }).finally(libera);
 }
 function salva() {
+  if (S.occupato) return;
   if (!dirty()) { setMsg("Nessuna modifica da salvare"); return; }
   toArr(S.data.canali).concat(toArr(S.data.siti)).forEach(function (e) {
     if (e) ["nome", "url", "sigla"].forEach(function (k) { if (typeof e[k] === "string" && e[k] !== e[k].trim()) e[k] = e[k].trim(); });
@@ -208,12 +232,19 @@ function salva() {
   if (bad.length) { setMsg("Ci sono voci senza nome o senza indirizzo valido", "err"); return; }
   S.occupato = true; setMsg("Salvo…"); render();
   var pronto = (S.auth.exp - Date.now() / 1000 < S.auth.margine + 30) ? rinnova() : Promise.resolve(true);
-  pronto.then(function (ok) {
-    if (!ok) { S.occupato = false; render(); return; }
-    // Se il database non lascia leggere l'ETag, si confronta una rilettura prima di scrivere (meno sicuro, ma non perde nulla di visibile).
-    var controllo = S.etag ? Promise.resolve(true) : fetch(DB + "/v2.json", { cache: "no-store" }).then(function (r) { return r.text(); }).then(function (t) {
-      try { return JSON.stringify(JSON.parse(t)) === S.orig; } catch (e) { return false; }
-    });
+  return pronto.then(function (ok) {
+    if (!ok) return;
+    // Senza ETag, o dopo una rilettura fallita, verifica la base senza toccare la bozza.
+    var controllo = S.etag && !S.daVerificare ? Promise.resolve(true) :
+      fetch(DB + "/v2.json", { headers: { "X-Firebase-ETag": "true" }, cache: "no-store" }).then(function (r) {
+        if (!r.ok) throw new Error();
+        return r.json().then(function (d) {
+          if (!normalizza(d)) throw new Error();
+          if (confrontabile(d) !== confrontabile(JSON.parse(S.orig))) return false;
+          S.etag = r.headers.get("ETag");
+          return true;
+        });
+      });
     return controllo.then(function (uguale) {
       if (!uguale) return 412;
       var hd = { "Content-Type": "application/json" };
@@ -222,14 +253,28 @@ function salva() {
         .then(function (r) { return r.status; });
     }).then(function (st) {
       if (st === 412) {
+        if (S.daVerificare) {
+          setMsg("I dati sono cambiati. Ho tenuto la bozza. Copia le modifiche prima di ricaricare.", "err");
+          return;
+        }
         setMsg("I dati sono cambiati, ricarico", "err");
-        return carica().then(function () { S.occupato = false; S.view = "lista"; render(); });
+        return carica().then(function (letto) {
+          if (!letto) { S.daVerificare = true; setMsg("Dati cambiati. Rilettura fallita, bozza conservata.", "err"); }
+        });
       }
-      if (st === 401 || st === 403) { S.occupato = false; setMsg("Il database rifiuta la scrittura (permesso negato)", "err"); render(); return; }
-      if (st < 200 || st > 299) { S.occupato = false; setMsg("Salvataggio non riuscito (" + st + ")", "err"); render(); return; }
-      return carica().then(function () { S.occupato = false; setMsg("Salvato", "ok"); render(); });
+      if (st === 401 || st === 403) { setMsg("Il database rifiuta la scrittura (permesso negato)", "err"); return; }
+      if (st < 200 || st > 299) { setMsg("Salvataggio non riuscito (" + st + ")", "err"); return; }
+      // La scrittura è confermata. L'ETag precedente è ormai vecchio e causerebbe un falso conflitto al prossimo Salva.
+      S.orig = JSON.stringify(S.data); S.etag = null; S.daVerificare = true;
+      return carica().then(function (letto) {
+        if (letto) setMsg("Salvato", "ok");
+        else setMsg("Scrittura riuscita. Rilettura fallita, ho tenuto i dati inviati.", "err");
+      });
     });
-  }).catch(function () { S.occupato = false; setMsg("Nessuna connessione: non salvato", "err"); render(); });
+  }).catch(function () {
+    S.daVerificare = true;
+    setMsg("Salvataggio non confermato. Ho tenuto la bozza.", "err");
+  }).finally(libera);
 }
 
 /* ---------------- stato dei link ---------------- */
@@ -484,8 +529,8 @@ function render() {
   barra.style.display = "flex"; barra.style.gap = "10px";
   if (S.view === "lista" && S.data) {
     app.appendChild(vistaLista());
-    barra.appendChild(h("button", { class: "btn rosso" + (dirty() ? " sporco" : ""), id: "salva", disabled: S.occupato, onclick: salva }, "Salva"));
-    barra.appendChild(h("button", { class: "btn", disabled: S.occupato, onclick: function () { setMsg("Carico…"); carica().then(function (ok) { if (ok) setMsg("Dati ricaricati"); render(); }); } }, "Ricarica"));
+    barra.appendChild(h("button", { class: "btn rosso" + (dirty() ? " sporco" : ""), id: "salva", onclick: salva }, "Salva"));
+    barra.appendChild(h("button", { class: "btn", onclick: ricarica }, "Ricarica"));
     barra.appendChild(h("button", { class: "btn", onclick: esci }, "Esci"));
   } else if (S.view === "edit" && S.edit) {
     app.appendChild(vistaNuovo());
