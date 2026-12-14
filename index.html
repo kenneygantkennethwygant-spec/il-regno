@@ -401,7 +401,7 @@ function tvH(q){
     if(!l.length)return;
     n+=l.length; h+=griglia(esc(g),`<span>${l.length} canali</span>`,l);
   });
-  return `<section class="tvz" id="tv">`+(n?`<div class="titolo"><h2>Live TV</h2><span>${D.canali.length} canali</span></div>`+h:'<div class="msg">Nessun canale trovato</div>')+"</section>";
+  return `<section class="tvz" id="tv">`+(n?`<div class="titolo"><h2>Live TV</h2><span>${D.canali.length} canali</span></div>`+h:h+'<div class="msg">Nessun canale trovato</div>')+"</section>";
 }
 
 const fatto={};
@@ -535,14 +535,14 @@ let voceRicerca=false;
 function ricerca(on,dalBack){
   if(on===!$("#ricerca").hidden)return;
   $("#cerca").hidden=on; $("#ricerca").hidden=!on; document.body.classList.toggle("cerco",on);
-  if(on){$("#q").focus(); if(!voceRicerca){history.pushState(null,"");voceRicerca=true}}
+  if(on){$("#q").focus(); if(!voceRicerca){history.pushState({ricerca:1},"");voceRicerca=true}}
   else{
     $("#q").value="";
     if(voceRicerca){voceRicerca=false; if(!dalBack)history.back()}
   }
   disegna();
 }
-addEventListener("popstate",()=>{if(voceRicerca)ricerca(false,true)});
+addEventListener("popstate",e=>{if(voceRicerca&&!(e.state&&e.state.ricerca))ricerca(false,true)});
 
 document.addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b)return;
@@ -567,7 +567,7 @@ document.addEventListener("click",e=>{
 });
 $("#q").addEventListener("input",()=>D&&disegna());
 document.addEventListener("keydown",e=>{
-  if(e.key!=="Escape")return;
+  if(e.key!=="Escape"||e.defaultPrevented)return;
   if(M.classList.contains("open"))chiudiLettore();
   else if(!$("#ricerca").hidden)ricerca(false);
 });

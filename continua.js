@@ -91,7 +91,7 @@ addEventListener("popstate",()=>{
   if(mia){mia--; vaPoi(); return}
   if(strato){const f=strato; strato=null; f()}
 });
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&strato)giu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&strato){e.preventDefault(); giu()}},true);
 
 // ---------- siti: nome e sigla dall'indirizzo ----------
 const SITI=[["streamingcommunity","StreamingCommunity","SC"],["onepace","One Pace","OP"],["animeworld","AnimeWorld","AW"],["animeunity","AnimeUnity","AU"],["pixeldrain","Pixeldrain","PD"]];
@@ -160,9 +160,8 @@ function apriCron(){
 document.body.insertAdjacentHTML("beforeend",
   `<section id="cron"><button class="crtop" id="crtorna"><span>‹</span> Continua a guardare</button><div class="gruppi" id="crl"></div>`+
   `<div class="fondo crf" style="padding-top:20px"><button class="cancella" id="crvuota">Cancella tutto</button></div></section>`+
-  `<div id="crconf" hidden role="dialog" aria-label="Cancellare la cronologia"><div class="sc" id="scelta" hidden><p>Cancellare tutta la cronologia?</p><p class="n" id="crn"></p><button class="rosso" id="crsi">Sì, cancella</button><button id="crno">No</button></div></div>`);
-// la domanda si chiama #scelta perché le frecce di Muflone (pagina.js) restano dentro una #scelta aperta; si parte da «No»,
-// e chiusa col «No» il fuoco torna su «Cancella tutto»
+  `<div id="scelta" hidden><div id="crconf" hidden role="dialog" aria-label="Cancellare la cronologia"><div class="sc"><p>Cancellare tutta la cronologia?</p><p class="n" id="crn"></p><button class="rosso" id="crsi">Sì, cancella</button><button id="crno">No</button></div></div></div>`);
+// La conferma e «Come si usa» condividono #scelta. Anche le app già installate limitano le frecce a questo contenitore.
 const conf=on=>{if(on){const n=lista("cronologia").length, e=n-document.querySelectorAll("#crl .cv").length; $("#crn").textContent=n===1?"Si cancella 1 voce.":`Si cancellano ${n} voci`+(e>0?`, anche le ${e} che qui non si vedono.`:".")}
   $("#crconf").hidden=$("#scelta").hidden=!on; $(on?"#crno":"#crvuota").focus()};
 
@@ -198,9 +197,13 @@ const USO_TEL=[
 function apriUso(){
   if(strato||$("#uso"))return;
   const r=(tel()?USO_TEL:USO_TV).map(x=>`<div class="gr"><span class="k">${x[0]}</span><span>${x[1]}</span></div>`).join("");
-  document.body.insertAdjacentHTML("beforeend",`<div id="uso" role="dialog" aria-label="Come si usa"><div class="gcol"><div class="gt">Come si usa</div>${r}<button class="gok" id="usoOk">Ho capito</button></div></div>`);
-  $("#usoOk").focus();
-  su(()=>{const u=$("#uso"); if(u)u.remove(); mem.set("ilregno.uso","1")});
+  const prima=document.activeElement, scelta=$("#scelta");
+  scelta.insertAdjacentHTML("beforeend",`<div id="uso" role="dialog" aria-label="Come si usa"><div class="gcol"><div class="gt">Come si usa</div>${r}<button class="gok" id="usoOk">Ho capito</button></div></div>`);
+  scelta.hidden=false; $("#usoOk").focus();
+  su(()=>{
+    scelta.hidden=true; $("#uso").remove(); mem.set("ilregno.uso","1");
+    if(prima&&prima.getClientRects().length)prima.focus({preventScroll:true});
+  });
 }
 // la prima volta; se la memoria del dispositivo non regge non si mostra a ogni apertura
 function primaVolta(){
