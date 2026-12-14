@@ -121,9 +121,9 @@ function titolo(e){
 // La voce si apre col solo gestore di questo file (data-v, non data-p che è del palco).
 function voce(e,visto){
   const s=sito(e.sito||hostDi(e.pagina)), m=mondo(e), q=parti(e,m.dove,m.c), p=visto?100:Math.max(0,Math.min(100,e.secondi/(e.durata||1)*100));
-  const sotto=(visto?"visto":tempo(e))+(sitiDi(m.c).length>1?" · "+s.nome:"");
+  const sotto=q.serie?(visto?"visto":orologio(e.secondi))+" · Apri la serie":(visto?"visto":tempo(e))+(sitiDi(m.c).length>1?" · "+s.nome:"");
   return `<div class="ct">`+
-    `<button class="ch cv" data-v="${esc(e.pagina)}" aria-label="${esc((visto?"":"Riprendi ")+q.nome+", "+q.sopra+", "+sotto)}"><span class="th">${figura(e,m.c,"")}</span>`+
+    `<button class="ch cv" data-v="${esc(q.serie||e.pagina)}" aria-label="${esc((visto||q.serie?"":"Riprendi ")+q.nome+", "+q.sopra+", "+sotto)}"><span class="th">${figura(e,m.c,"")}</span>`+
     `<span class="info"><span class="sopra">${esc(q.sopra+(q.ver?" · "+q.ver:""))}</span><b>${esc(q.nome)}</b><span class="crsotto"><span>${esc(sotto)}</span></span></span><i class="visto-l" style="width:${p.toFixed(1)}%"></i></button>`+
     `<button class="cx" data-x="${esc(e.pagina)}"${typeof e.voce==="string"?` data-w="${esc(e.voce)}"`:""} aria-label="Togli ${esc(q.nome)}">✕</button></div>`;
 }
