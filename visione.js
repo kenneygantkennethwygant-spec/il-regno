@@ -91,6 +91,8 @@ const CONFIG_HLS={backBufferLength:90,maxBufferLength:30,maxMaxBufferLength:30,m
 
 const V=$("#video");
 let tok=0, hls=null, tm=[], rai=null, nrai=0;
+// Il ponte può rispondere nella stessa finestra dopo una ricarica, anche a orologio fermo.
+const documentoRai=crypto.getRandomValues(new Uint32Array(3)).join("-");
 // cosa si sa del canale aperto (si azzera a ogni apertura, cambio e chiusura): avviato = ha mostrato la prima immagine,
 // ricon = sta riconnettendosi, lunga = la pausa è durata 30 s
 let avviato=false, ricon=false, lunga=false, trc=[], tp=0, vg=0;
@@ -110,6 +112,7 @@ function fermaFlusso(){
   V.onerror=V.onplaying=null;
   if(hls){hls.destroy();hls=null}
   V.pause(); V.removeAttribute("src"); V.load();
+  if(window.__mufloneLastVideo===V)window.__mufloneLastVideo=null;
   vigilato=ultimo=null; fermi=0;
   aggiornaAudio();
 }
@@ -117,7 +120,7 @@ function fermaFlusso(){
 function ferma(){
   fermaFlusso();
   avviato=ricon=lunga=finiti=daHls=voluta=false; provv=null; traccia="";
-  trc.forEach(clearTimeout); trc=[]; clearTimeout(tp); clearInterval(vg);
+  fineTentativi(); clearTimeout(tp); clearInterval(vg);
   $("#riconnessione").hidden=$("#diretta").hidden=$("#lenta").hidden=true; aggiornaPausa();
   clearInterval(tt); senzaTempo();
 }
@@ -187,16 +190,20 @@ function partito(k){
 // dopo 30 s compare «In diretta» e resta fino a che non si usa, si cambia canale o si chiude. Non è una pausa mentre il canale
 // si apre, si cambia o si riconnette, né alla fine di un video.
 function aggiornaPausa(){
-  const p=avviato&&!ricon&&V.paused&&!V.ended&&!M.classList.contains("errore");
+  const p=avviato&&(!ricon||provv!==null)&&V.paused&&!V.ended&&!V.error;
   if(p===M.classList.contains("inpausa"))return;
   M.classList.toggle("inpausa",p); $("#inpausa").hidden=!p;
   $("#pausa").setAttribute("aria-label",p?"Riprendi":"Pausa");
   clearTimeout(tp);
+  if(ricon){
+    if(p)sospendiTentativi();
+    else riprendiTentativi();
+  }
   if(p)tp=setTimeout(()=>{lunga=true; $("#diretta").hidden=false},30000);
 }
 ["play","pause","playing","ended"].forEach(t=>V.addEventListener(t,aggiornaPausa));
 V.addEventListener("play",()=>voluta=false);
-V.addEventListener("pause",()=>voluta=!V.ended&&!V.error);
+V.addEventListener("pause",()=>voluta=M.classList.contains("inpausa"));
 // Un canale dal vivo che smette di rispondere congela l'immagine senza errore. Dopo la prima immagine, ogni secondo si guarda se il
 // video non in pausa avanza; fermo per 6 s è una caduta, come un errore del video o di hls.js.
 function vigila(){
@@ -216,23 +223,41 @@ const guasto=k=>avviato?cade(k):fallito(k,"V02");
 // in onda per pochi secondi i pezzi che ha). Dopo 15 s, o appena si ferma di nuovo, senza conferma: pannello V05; in ogni caso entro 35 s.
 // Una pausa voluta non è una caduta, nemmeno se hls.js dà errore mentre si è in pausa.
 function cade(k){
-  if(k!==tok||!avviato)return;
+  if(k!==tok||!avviato||voluta)return;
   if(ricon){
     provv=null;
     if(finiti)nonRisponde(); else $("#riconnessione").hidden=false;
     return;
   }
-  if(voluta)return;
   ricon=true; finiti=false; provv=null; aggiornaPausa();
   $("#riconnessione").hidden=false;
-  trc=[0,5000,10000].map(ms=>setTimeout(()=>{if(provv===null&&!(ms&&dato&&Date.now()-dato<8000)){fermaFlusso(); apriFlusso(cur)}},ms));   // non si riapre se l'immagine va già o arrivano pezzi
-  trc.push(setTimeout(()=>{finiti=true; if(provv===null)nonRisponde()},15000), setTimeout(nonRisponde,35000));
+  trc=[0,5000,10000].map(ms=>({resto:ms,azione:()=>{
+    if(provv===null&&!(ms&&dato&&Date.now()-dato<8000)){fermaFlusso(); apriFlusso(cur)}
+  }}));
+  trc.push({resto:15000,azione:()=>{finiti=true; if(provv===null)nonRisponde()}},{resto:35000,azione:nonRisponde});
+  riprendiTentativi();
+}
+// Durante i 10 s di conferma si può mettere in pausa. Anche il limite di 35 s conta solo il tempo fuori pausa.
+function sospendiTentativi(){
+  for(const t of trc){
+    clearTimeout(t.id);
+    t.resto=Math.max(0,t.scadenza-Date.now());
+  }
+}
+function riprendiTentativi(){
+  for(const t of trc){
+    t.scadenza=Date.now()+t.resto;
+    t.id=setTimeout(()=>{trc.splice(trc.indexOf(t),1); t.azione()},t.resto);
+  }
+}
+function fineTentativi(){
+  trc.forEach(t=>clearTimeout(t.id)); trc=[];
 }
 const nonRisponde=()=>{ricon=false; fallito(tok,"V05")};
 // l'immagine va di nuovo: «Riconnessione…» se ne va, la riuscita si conferma dopo 10 s di video
 function provvisorio(t){
   if(provv===null){provv=t; $("#riconnessione").hidden=true}
-  else if(t-provv>=10){trc.forEach(clearTimeout); trc=[]; ricon=false; provv=null; aggiornaPausa()}
+  else if(t-provv>=10){fineTentativi(); ricon=false; provv=null; aggiornaPausa()}
 }
 // un tentativo ha dato di nuovo l'immagine
 function ripreso(k){
@@ -279,7 +304,7 @@ function scegliAudio(n){
 function chiediRai(c,k){
   if(!(window.Muflone&&Muflone.risolviRai))return fallito(k,"V03");
   rai=u=>{rai=null;if(u){aspettaDati(k);suHls(u,k)}else fallito(k,"V03")};
-  rai.id=String(++nrai);
+  rai.id=documentoRai+"-"+(++nrai);
   entro(()=>{if(rai)fallito(k,"V03")},15000);
   try{Muflone.risolviRai(rai.id,c.url)}catch(e){fallito(k,"V03")}
 }
