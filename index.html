@@ -138,8 +138,7 @@ body.vuota .porte{height:236px;margin-top:8px}
 body.vuota .sito{height:96px}
 #modal{--margine-lato:48px;display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:9999;font-size:16px;line-height:1.2}
 #modal.open{display:block}
-#ritenta{display:none}
-#modal.manca #ritenta{display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+#ritenta{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
 html.pl,html.pl body{overflow-x:hidden}
 #video{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;object-fit:contain}
 .barra{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px var(--margine-lato);pointer-events:none}
@@ -245,7 +244,6 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 
 <div id="modal">
   <video id="video" playsinline></video>
-  <button id="ritenta" class="bott primo">Riprova</button>
   <div class="barra"><div class="nome"><strong id="titolo"></strong></div><button id="closePlayer" aria-label="Esci">&#10005;</button></div>
 </div>
 
@@ -493,6 +491,7 @@ const M=$("#modal");
 let cur=null, pos=0, atteso=0, ritento="";
 function guarda(c){
   segnato=null;
+  if($("#ritenta"))$("#ritenta").remove();
   clearTimeout(atteso); atteso=0;
   if(window.riproduci)return riproduci(c);
   if(!M.classList.contains("open"))pos=scrollY;
@@ -505,12 +504,14 @@ function guarda(c){
     if(ok&&window.riproduci)return riproduci(c);
     delete carica["visione.js"]; ritento="?"+Date.now();
     $("#titolo").textContent=`${c.nome} non disponibile ora (codice V01)`;
+    M.insertAdjacentHTML("beforeend",'<button id="ritenta" class="bott primo">Riprova</button>');
     M.classList.add("manca"); $("#ritenta").focus();
   };
   const id=atteso=setTimeout(fine,8000);
   carica("visione.js").then(fine);
 }
 function chiudiLettore(){
+  if($("#ritenta"))$("#ritenta").remove();
   clearTimeout(atteso); atteso=0; if(window.ferma)ferma(); M.className=""; clearTimeout(tb);
   document.body.classList.remove("pl"); document.documentElement.classList.remove("pl"); clearInterval(ti);
   if(scrollY!==pos)scrollTo(0,pos);

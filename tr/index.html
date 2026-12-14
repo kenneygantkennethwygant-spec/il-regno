@@ -61,8 +61,7 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 .nome{flex:1 1 0;min-width:0;padding-top:4px}
 .barra strong{font-size:17px;font-weight:700;text-shadow:0 2px 6px #000}
 #closePlayer{flex:none;pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);font-size:22px}
-#ritenta{display:none}
-#modal.manca #ritenta{display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:64px;padding:0 28px;border-radius:32px;background:var(--red);font-weight:600}
+#ritenta{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:64px;padding:0 28px;border-radius:32px;background:var(--red);font-weight:600}
 @media (max-width:700px){
   .top{height:60px;padding:0 16px}
   h1{margin:4px 16px 0}
@@ -124,7 +123,6 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 
 <div id="modal">
   <video id="video" playsinline></video>
-  <button id="ritenta">Tekrar dene</button>
   <div class="barra"><div class="nome"><strong id="titolo"></strong></div><button id="closePlayer" aria-label="Kapat">&#10005;</button></div>
 </div>
 
@@ -151,6 +149,7 @@ const carica=f=>{
 
 // Il primo clic apre subito la finestra, anche se il codice comune è ancora in viaggio.
 function guarda(c){
+  if($("#ritenta"))$("#ritenta").remove();
   clearTimeout(atteso); atteso=0;
   if(window.riproduci)return riproduci(c);
   if(!M.classList.contains("open"))pos=scrollY;
@@ -163,12 +162,14 @@ function guarda(c){
     if(ok&&window.riproduci)return riproduci(c);
     delete carica["visione.js"]; ritento="?tr="+Date.now();
     $("#titolo").textContent=canaliTV.testi.errore(c.nome,"V01");
+    M.insertAdjacentHTML("beforeend",'<button id="ritenta">Tekrar dene</button>');
     M.classList.add("manca"); $("#ritenta").focus();
   };
   const id=atteso=setTimeout(fine,8000);
   carica("visione.js").then(fine);
 }
 function chiudiLettore(){
+  if($("#ritenta"))$("#ritenta").remove();
   clearTimeout(atteso); atteso=0; if(window.ferma)ferma(); M.className=""; clearTimeout(tb);
   document.body.classList.remove("pl"); document.documentElement.classList.remove("pl");
   if(fonte)fonte.focus({preventScroll:true});
