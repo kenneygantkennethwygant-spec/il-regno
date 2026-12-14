@@ -1,8 +1,18 @@
 // Lettore di Il Regno: il flusso del canale aperto (nativo o hls.js), attese e codici, caduta e riconnessione, pausa, tracce audio,
 // comandi del tempo. Si carica dopo la prima schermata (dopoPrimaSchermata, `carica`), come hls.js: la prima schermata non lo aspetta.
-// Script normale, non un modulo: le sue variabili stanno nello stesso spazio di quelle della pagina, e archivio.js le usa per nome
-// (MS, hls, V, aggiornaTempo(), CONFIG_HLS, inOnda(), mostraBarra() da qui; cur, programma(), mem, scade() dalla pagina). Restano nella
-// pagina il nero del lettore con titolo e ✕ e ciò che serve al primo clic prima che questo file arrivi: guarda(), chiudiLettore().
+// Il primo clic e la chiusura sono già nella pagina. Un «Riprova» dopo un'attesa scaduta può fare
+// arrivare due copie dello script. Comandi, eventi e stato del flusso si installano una volta sola.
+// hls resta visibile ad archivio.js anche quando si cambia istanza. Gli altri nomi sono esportati in fondo.
+var hls;
+(()=>{
+if(window.riproduci)return;
+const opzioni=window.canaliTV||{guida:programma,preferiti:true,archivio:true};
+const testi=opzioni.testi||{
+  pausa:"Pausa",riprendi:"Riprendi",fermo:"In pausa",riconnessione:"Riconnessione…",lenta:"Linea lenta, sto caricando…",
+  audio:"Audio",ricomincia:"Ricomincia",diretta:"In diretta",vivo:"● in diretta",ritardo:t=>t+" dalla diretta",
+  riprova:"Riprova",chiudi:"Chiudi",errore:(nome,cod)=>nome+" non disponibile ora (codice "+cod+")",
+  caduta:nome=>nome+" non risponde",tentativi:"Ho riprovato 3 volte (codice V05)",lingua:"it-IT",fuso:"Europe/Rome"
+};
 // Note di index.html, spostate qui perché la pagina sta sotto i 16.384 byte gzip:
 //  - palco: continua() è sincrono; dati di Muflone solo con esc() (K1).
 //  - copertina: sotto c'è la targa; nell'HTML solo la sua identità (lunghezza e coda), l'indirizzo in COPS e in `src` dopo la prima schermata.
@@ -54,6 +64,7 @@ stile.textContent=`#inonda{margin-top:3px;font-size:14px;font-weight:500;color:r
 #err{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:#000;text-align:center;padding:0 var(--gut)}
 #modal.errore #err{display:flex}
 #modal.errore #video{visibility:hidden}
+#modal.manca #basso{display:none}
 #err p{margin:0;font-size:22px;font-weight:700}
 #err #errcod{margin-top:-12px;font-size:15px;font-weight:500;color:var(--muted)}
 #err #errcod:empty{display:none}
@@ -63,15 +74,15 @@ stile.textContent=`#inonda{margin-top:3px;font-size:14px;font-weight:500;color:r
 #err button{height:64px;min-width:160px;padding:0 28px;border-radius:999px;border:1px solid var(--line);background:#11131a;font-size:17px;font-weight:700}
 #err #riprova{background:var(--red);border-color:var(--red)}
 @media(max-width:700px){.cmd{padding:0 14px}.riga{gap:8px}}`;
-$(".nome").insertAdjacentHTML("beforeend",'<div id="inonda" hidden></div><div id="avanza" hidden><i></i></div>');
+if(opzioni.guida)$(".nome").insertAdjacentHTML("beforeend",'<div id="inonda" hidden></div><div id="avanza" hidden><i></i></div>');
 $("#closePlayer").insertAdjacentHTML("beforebegin",'<button class="cmd" id="audio" hidden></button>');
-M.insertAdjacentHTML("beforeend",`<div id="audioScelte" hidden></div><div id="inpausa" hidden>In pausa</div><div id="riconnessione" hidden>Riconnessione&hellip;</div><div id="lenta" hidden>Linea lenta, sto caricando&hellip;</div><div id="basso"><div id="tempo" hidden><span id="lineaInizio"></span><div id="linea"><span id="ritardo"></span><div class="binario"><i id="rivedibile"></i><i id="visto"></i><i id="vivo"></i><i id="punto"></i></div></div><span id="lineaFine"></span></div><div class="riga"><button class="cmd" id="ricomincia" hidden>Ricomincia</button><button class="cmd tondo" id="indietro30" hidden>&minus;30 s</button><button class="cmd" id="pausa" aria-label="Pausa"><svg class="i-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="i-riprendi" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button><button class="cmd tondo" id="avanti30" hidden>+30 s</button><button class="cmd" id="diretta" hidden>In diretta</button></div></div><div id="err"><p id="errmsg"></p><p id="errcod"></p><div><button id="riprova">Riprova</button><button id="chiudi">Chiudi</button></div></div>`);
+M.insertAdjacentHTML("beforeend",`<div id="audioScelte" hidden></div><div id="inpausa" hidden>${testi.fermo}</div><div id="riconnessione" hidden>${testi.riconnessione}</div><div id="lenta" hidden>${testi.lenta}</div><div id="basso"><div id="tempo" hidden><span id="lineaInizio"></span><div id="linea"><span id="ritardo"></span><div class="binario"><i id="rivedibile"></i><i id="visto"></i><i id="vivo"></i><i id="punto"></i></div></div><span id="lineaFine"></span></div><div class="riga"><button class="cmd" id="ricomincia" hidden>${testi.ricomincia}</button><button class="cmd tondo" id="indietro30" hidden>&minus;30 s</button><button class="cmd" id="pausa" aria-label="${testi.pausa}"><svg class="i-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="i-riprendi" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button><button class="cmd tondo" id="avanti30" hidden>+30 s</button><button class="cmd" id="diretta" hidden>${testi.diretta}</button></div></div><div id="err"><p id="errmsg"></p><p id="errcod"></p><div><button id="riprova">${testi.riprova}</button><button id="chiudi">${testi.chiudi}</button></div></div>`);
 let tocco=false;
 const nascosti=()=>M.classList.contains("nasc")&&!M.classList.contains("errore");
 M.addEventListener("pointerdown",()=>{tocco=nascosti()},true);
 M.addEventListener("click",e=>{if(tocco&&e.isTrusted){e.stopPropagation();e.preventDefault()} tocco=false},true);
 function inOnda(c){
-  const p=programma(c), ok=!!p;
+  const p=opzioni.guida(c), ok=!!p;
   $("#inonda").hidden=$("#avanza").hidden=!ok;
   if(!ok)return;
   const i=Date.parse(p.i), f=Date.parse(p.f);
@@ -79,18 +90,26 @@ function inOnda(c){
   $("#avanza i").style.width=Math.max(0,Math.min(100,(Date.now()-i)/(f-i)*100)).toFixed(1)+"%";
 }
 function mostraBarra(forza){
-  if(!forza&&!M.classList.contains("open"))return;
+  if(!forza&&(!M.classList.contains("open")||M.classList.contains("manca")))return;
   const nasc=M.classList.contains("nasc");
   M.classList.remove("nasc"); clearTimeout(tb);
   if(nasc&&window.aggiornaTempo)aggiornaTempo();
   tb=setTimeout(()=>M.classList.add("nasc"),3000);
 }
 ["mousemove","pointermove","pointerdown","click"].forEach(t=>M.addEventListener(t,()=>mostraBarra()));
+// Le frecce di Muflone inviano già mousemove e consumano il primo OK. Anche senza quel ponte,
+// un tasto sulla barra nascosta deve solo mostrarla. Indietro usa invece closePlayer.click().
+document.addEventListener("keydown",e=>{
+  if(e.defaultPrevented||!M.classList.contains("open")||!/^(Enter|ArrowUp|ArrowDown|ArrowLeft|ArrowRight| )$/.test(e.key))return;
+  if(nascosti())e.preventDefault();
+  mostraBarra();
+});
 const CONFIG_HLS={backBufferLength:90,maxBufferLength:30,maxMaxBufferLength:30,maxBufferSize:30*1000*1000,startLevel:0,
   xhrSetup:(x,u)=>x.addEventListener("progress",()=>{if(x.status>199&&x.status<300&&!/\.m3u8/.test(x.responseURL||u))dato=Date.now()})};
 
 const V=$("#video");
-let tok=0, hls=null, tm=[], rai=null, nrai=0;
+hls=null;
+let tok=0, tm=[], rai=null, nrai=0;
 // Il ponte può rispondere nella stessa finestra dopo una ricarica, anche a orologio fermo.
 const documentoRai=crypto.getRandomValues(new Uint32Array(3)).join("-");
 // cosa si sa del canale aperto (si azzera a ogni apertura, cambio e chiusura): avviato = ha mostrato la prima immagine,
@@ -129,8 +148,8 @@ function ferma(){
 function fallito(k,cod){
   if(k!==tok||ricon)return;   // durante la riconnessione il fallimento di un tentativo non si mostra
   ferma(); console.warn("lettore",cur.id,cod);
-  $("#errmsg").textContent=cod==="V05"?`${cur.nome} non risponde`:`${cur.nome} non disponibile ora (codice ${cod})`;
-  $("#errcod").textContent=cod==="V05"?`Ho riprovato 3 volte (codice ${cod})`:"";
+  $("#errmsg").textContent=cod==="V05"?testi.caduta(cur.nome):testi.errore(cur.nome,cod);
+  $("#errcod").textContent=cod==="V05"?testi.tentativi:"";
   M.classList.add("errore"); $("#riprova").focus();
 }
 function riproduci(c){
@@ -138,9 +157,10 @@ function riproduci(c){
   ferma(); cur=c;
   M.className="open"; document.body.classList.add("pl"); document.documentElement.classList.add("pl"); mostraBarra(true);
   $("#titolo").textContent=c.nome;
-  inOnda(c); clearInterval(ti); ti=setInterval(()=>inOnda(c),60000);
+  if(opzioni.guida){inOnda(c); clearInterval(ti); ti=setInterval(()=>inOnda(c),60000)}
   tt=setInterval(()=>{if(!M.classList.contains("nasc")||M.classList.contains("inpausa"))aggiornaTempo()},1000);   // la linea si ridisegna solo se si vede, o in pausa per «In diretta»
-  aggiornaStella(); apriFlusso(c);
+  if(opzioni.preferiti)aggiornaStella();
+  apriFlusso(c);
 }
 // chiede il flusso del canale e aspetta la prima immagine
 function apriFlusso(c){
@@ -150,7 +170,7 @@ function apriFlusso(c){
   if(!c.url)return fallito(k,"V01");
   if(c.rai)return chiediRai(c,k);
   aspettaDati(k);
-  if(SEMPRE_HLS.includes(c.id)||MS.test(c.url))return suHls(c.url,k);
+  if(c.soloHls||SEMPRE_HLS.includes(c.id)||MS.test(c.url))return suHls(c.url,k);
   suona(c.url,k);
 }
 // V02 dopo 8 s senza pezzi (40 in tutto), «Linea lenta…» dopo 10 s senza immagine
@@ -193,7 +213,7 @@ function aggiornaPausa(){
   const p=avviato&&(!ricon||provv!==null)&&V.paused&&!V.ended&&!V.error;
   if(p===M.classList.contains("inpausa"))return;
   M.classList.toggle("inpausa",p); $("#inpausa").hidden=!p;
-  $("#pausa").setAttribute("aria-label",p?"Riprendi":"Pausa");
+  $("#pausa").setAttribute("aria-label",p?testi.riprendi:testi.pausa);
   clearTimeout(tp);
   if(ricon){
     if(p)sospendiTentativi();
@@ -278,7 +298,12 @@ function suHls(url,k){
     hls.attachMedia(V); hls.loadSource(url);
     V.play().catch(()=>{});
   };
-  carica("hls.min.js").then(ok=>ok?MS.test(url)?carica("archivio.js").then(pronto):pronto():fallito(k,"V01"));
+  carica("hls.min.js").then(ok=>{
+    if(k!==tok)return;
+    if(!ok)return fallito(k,"V01");
+    if(opzioni.archivio&&MS.test(url))return carica("archivio.js").then(pronto);
+    pronto();
+  });
 }
 V.onprogress=()=>{if(!hls)dato=pezzo=Date.now()};
 // tracce audio: se il flusso ne offre più d'una (Rai: Italiano, Lingua Originale, Audiodescrizione) «Audio: …» apre la scelta
@@ -287,8 +312,12 @@ function aggiornaAudio(){
   $("#audio").hidden=!vari;
   if(!vari)return void($("#audioScelte").hidden=true);
   const i=hls.audioTrack>=0?hls.audioTrack:Math.max(0,t.findIndex(a=>a.default));
-  $("#audio").textContent="Audio: "+t[i].name;
-  $("#audioScelte").innerHTML=t.map((a,n)=>`<button class="cmd" data-a="${n}" aria-pressed="${n===i}">${esc(a.name)}</button>`).join("");
+  $("#audio").textContent=testi.audio+": "+t[i].name;
+  const elenco=$("#audioScelte"); elenco.textContent="";
+  t.forEach((a,n)=>{
+    const b=document.createElement("button"); b.className="cmd"; b.dataset.a=n;
+    b.setAttribute("aria-pressed",n===i); b.textContent=a.name; elenco.appendChild(b);
+  });
 }
 // dopo una riconnessione l'istanza di hls.js riparte dalla traccia predefinita: si rimette quella scelta
 function riapplicaAudio(){
@@ -331,7 +360,7 @@ function finestra(){
     ora:p=>g?g+(p-da)*1000:Date.now()-(a-p)*1000, pos:ms=>g?da+(ms-g)/1000:a-(Date.now()-ms)/1000};
 }
 function limiti(w,ora=w.ora(V.currentTime)){
-  const p=programma(cur,ora);
+  const p=opzioni.guida&&opzioni.guida(cur,ora);
   return {p,da:p?Math.max(w.min,w.pos(Date.parse(p.i))):w.min};
 }
 function vaiA(t,a,rif){
@@ -341,7 +370,8 @@ function vaiA(t,a,rif){
   if(Math.abs(t-V.currentTime)>.5)V.currentTime=t; aggiornaTempo();
 }
 function senzaTempo(){tempo=null; ["#tempo","#ricomincia","#indietro30","#avanti30"].forEach(x=>$(x).hidden=true)}
-const oraMin=ms=>new Date(ms).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",timeZone:"Europe/Rome"});
+const oraMin=ms=>new Date(ms).toLocaleTimeString(testi.lingua,{hour:"2-digit",minute:"2-digit",timeZone:testi.fuso});
+const scrivi=(el,t)=>{if(el.textContent!==t)el.textContent=t};
 const metti=(s,k,v)=>{const e=$(s).style; if(e[k]!==v)e[k]=v};
 function aggiornaTempo(){
   const w=avviato&&!ricon&&finestra();
@@ -357,7 +387,7 @@ function aggiornaTempo(){
   metti("#visto","left",pc(r)); metti("#visto","width",pc(Math.max(0,q-r)));
   metti("#vivo","left",pc(v)); metti("#punto","left",pc(q));
   const rit=$("#ritardo");
-  scrivi(rit,indietro?`${oraMin(ora)} \u2212${dietro>=60?Math.floor(dietro/60)+" min":Math.round(dietro)+" s"} dalla diretta`:"\u25CF in diretta");
+  scrivi(rit,indietro?testi.ritardo(`${oraMin(ora)} \u2212${dietro>=60?Math.floor(dietro/60)+" min":Math.round(dietro)+" s"}`):testi.vivo);
   rit.classList.toggle("vivo",!indietro);
   $("#tempo").hidden=$("#indietro30").hidden=false;
   // la scritta segue il pomello ma non esce dalla linea
@@ -391,6 +421,7 @@ document.addEventListener("click",e=>{
 // Vuota o piena (rossa) secondo il canale aperto; un tocco mette o toglie il canale da «ilregno.preferiti» e per 2 s dice cosa è successo.
 // Dietro al lettore non si ridisegna nulla (fermerebbe hls.js): il gruppo «Preferiti» in cima si ridisegna alla chiusura.
 (()=>{
+  if(!opzioni.preferiti)return;
   const st=document.createElement("button"), pa=document.createElement("div");
   st.id="stella"; st.className="cmd"; pa.id="avvisoPref"; pa.hidden=true;
   st.style.cssText="width:64px;padding:0;display:flex;align-items:center;justify-content:center";
@@ -423,4 +454,6 @@ document.addEventListener("click",e=>{
     if(sporco){sporco=false; rinvio=1}   // la casa si rifà dentro chiudiLettore, che sa tenere ferma la scheda guardata (un solo compenso dello scorrimento)
     chiudi0(); pa.hidden=true; clearTimeout(tpa);
   };
+})();
+Object.assign(window,{riproduci,ferma,MS,CONFIG_HLS,V,aggiornaTempo,inOnda,mostraBarra,finestra,limiti});
 })();

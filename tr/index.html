@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Muflone – Türkçe</title>
 <!-- Pagina turca, a sé: un solo dato salvato, la lingua (ilregno.lingua; stessa origine della casa: nessun'altra chiave), nessun codice della casa italiana.
-     Porte: link normali verso hdfilmcehennemi; Canlı TV: riquadri statici, un lettore minimo in fondo (hls.js ../hls.min.js solo al primo canale).
+     Porte: link normali verso hdfilmcehennemi; Canlı TV: riquadri statici, lettore comune dopo la prima schermata, hls.js solo se serve.
      Per Muflone (pagina.js): #modal con classe open mentre il lettore è aperto, #closePlayer, data-t e data-i, #gruppi. Canali: tasks/2026-12-07-turco/canali-turchi.json -->
 <style>
-:root{--bg:#14070c;--s1:#22101a;--s3:#45252e;--plate:#2b161d;--text:#f4f4f2;--muted:#b2a5a9;--m3:#988a8f;--red:#ff3048}
+:root{--bg:#14070c;--s1:#22101a;--s3:#45252e;--plate:#2b161d;--text:#f4f4f2;--muted:#b2a5a9;--m3:#988a8f;--red:#ff3048;--gut:24px;--line:rgba(255,255,255,.1)}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--text);font:15px/1.3 Roboto,system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
@@ -52,7 +52,7 @@ a:hover,.ch:hover{box-shadow:0 0 0 2px rgba(255,48,72,.6)}
 .info b{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live{font-size:9px;letter-spacing:.05em;font-weight:600;color:var(--red)}
 /* lettore */
-#modal{display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:9999;font-size:16px;line-height:1.2}
+#modal{--margine-lato:48px;display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:9999;font-size:16px;line-height:1.2}
 #modal.open{display:block}
 #modal :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
@@ -61,14 +61,8 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 .nome{flex:1 1 0;min-width:0;padding-top:4px}
 .barra strong{font-size:17px;font-weight:700;text-shadow:0 2px 6px #000}
 #closePlayer{flex:none;pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);font-size:22px}
-#bekle{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;border:4px solid rgba(255,255,255,.2);border-top-color:#fff;animation:don .9s linear infinite;display:none}
-#modal.bekle #bekle{display:block}
-@keyframes don{to{transform:rotate(360deg)}}
-#hata{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:none;flex-direction:column;align-items:center;gap:16px;padding:0 32px;text-align:center}
-#modal.hata #hata{display:flex}
-#modal.hata #bekle{display:none}
-#hatamet{font-size:18px}
-#tekrar{height:56px;padding:0 28px;border-radius:28px;background:var(--red);font-weight:600;font-size:17px}
+#ritenta{display:none}
+#modal.manca #ritenta{display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:64px;padding:0 28px;border-radius:32px;background:var(--red);font-weight:600}
 @media (max-width:700px){
   .top{height:60px;padding:0 16px}
   h1{margin:4px 16px 0}
@@ -76,6 +70,7 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
   .porta{height:120px;padding:12px}
   .tvz{margin:0 16px 24px}
   .griglia{grid-template-columns:1fr}
+  #modal{--margine-lato:16px;--gut:16px}
   .barra{padding:8px 16px}
 }
 </style>
@@ -129,100 +124,70 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 
 <div id="modal">
   <video id="video" playsinline></video>
-  <div id="bekle"></div>
-  <div id="hata"><div id="hatamet">Yayın açılamadı.</div><button id="tekrar">Tekrar dene</button></div>
+  <button id="ritenta">Tekrar dene</button>
   <div class="barra"><div class="nome"><strong id="titolo"></strong></div><button id="closePlayer" aria-label="Kapat">&#10005;</button></div>
 </div>
 
 <script>
 /* Lingua ricordata: l'unica chiave che questa pagina scrive (ilregno.lingua, solo sua); la casa italiana la legge all'apertura e viene qui, «Italiano» la toglie. */
 try{localStorage.setItem("ilregno.lingua","tr")}catch(e){}
-/* Lettore minimo dei canali turchi. Stato: hls (istanza), cur (riquadro aperto), tm (guardia), tf (limite del nativo). Nessun altro localStorage. */
-(function(){
-var M=document.getElementById("modal"), V=document.getElementById("video"), T=document.getElementById("titolo"),
-    H=document.getElementById("hata"), ME=document.getElementById("hatamet"),
-    hls=null, cur=null, tm=0, tf=0, tok=0, libreria=null, ultimo=0, ultimoT=-1;
-var STALLO=12000;
-
-function carica(){ /* hls.js solo al primo canale */
-  if(window.Hls) return Promise.resolve();
-  if(libreria) return libreria;
-  libreria=new Promise(function(ok,ko){
-    var s=document.createElement("script"); s.src="../hls.min.js";
-    s.onload=ok; s.onerror=function(){libreria=null; s.remove(); ko(new Error("hls"))};
-    document.head.appendChild(s);
+const $=s=>document.querySelector(s), M=$("#modal");
+window.canaliTV={testi:{
+  pausa:"Duraklat",riprendi:"Devam et",fermo:"Duraklatıldı",riconnessione:"Yeniden bağlanılıyor…",lenta:"Bağlantı yavaş, yükleniyor…",
+  audio:"Ses",ricomincia:"Baştan izle",diretta:"Canlı yayına dön",vivo:"● Canlı",ritardo:t=>t.replace(" min"," dk").replace(" s"," sn")+" geride",
+  riprova:"Tekrar dene",chiudi:"Kapat",errore:(nome,k)=>nome+" şu anda kullanılamıyor (kod "+k+")",
+  caduta:nome=>nome+" yanıt vermiyor",tentativi:"3 kez yeniden denendi (kod V05)",lingua:"tr-TR",fuso:"Europe/Istanbul"
+}};
+let cur=null, fonte=null, pos=0, tb=0, atteso=0, ritento="?tr";
+const carica=f=>{
+  if(carica[f])return carica[f];
+  const richiesta=new Promise(ok=>{
+    const s=document.head.appendChild(document.createElement("script"));
+    s.src="../"+f+(f==="visione.js"?ritento:""); s.onload=ok;
+    s.onerror=()=>{if(carica[f]===richiesta)delete carica[f]; ok(0)};
   });
-  return libreria;
-}
-function stato(c){ M.classList.toggle("bekle",c==="bekle"); M.classList.toggle("hata",c==="hata"); }
-function ferma(){ /* ferma e libera il flusso */
-  clearInterval(tm); clearTimeout(tf); tm=tf=0;
-  if(hls){ try{hls.destroy()}catch(e){} hls=null; }
-  V.onerror=null; V.onplaying=null;
-  V.pause(); V.removeAttribute("src"); try{V.load()}catch(e){}
-}
-function hata(){ ferma(); stato("hata"); document.getElementById("tekrar").focus(); }
-function guardia(mio){
-  ultimo=Date.now(); ultimoT=-1;
-  tm=setInterval(function(){
-    if(mio!==tok) return;
-    var t=V.currentTime;
-    if(!V.paused && t!==ultimoT){ ultimoT=t; ultimo=Date.now(); stato(V.readyState>=3?"":"bekle"); }
-    else if(Date.now()-ultimo>STALLO) hata();
-    else if(V.readyState<3) stato("bekle");
-  },1000);
-}
-function conHls(mio,u){
-  carica().then(function(){
-    if(mio!==tok) return;
-    if(!Hls.isSupported()){ hata(); return; }
-    var h=hls=new Hls({startLevel:0,maxBufferLength:30,maxMaxBufferLength:30,backBufferLength:30});
-    var rete=0, media=0;
-    V.onerror=function(){ if(mio===tok) hata(); };
-    h.on(Hls.Events.ERROR,function(e,d){
-      if(mio!==tok||!d.fatal) return;
-      if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&rete++<1) h.startLoad();
-      else if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&media++<1) h.recoverMediaError();
-      else hata();
-    });
-    h.loadSource(u); h.attachMedia(V);
-    V.play().catch(function(){});
-  },function(){ if(mio===tok) hata(); });
-}
-function avvia(){
-  var mio=++tok, u=cur.dataset.u, partito=false; ferma(); stato("bekle");
-  guardia(mio);
-  V.onplaying=function(){ if(mio===tok){ partito=true; stato(""); } };
-  if(!V.canPlayType("application/vnd.apple.mpegurl")){ conHls(mio,u); return; }
-  /* nativo prima; hls.js se il lettore nativo dà errore (anche dopo essere partito: Chrome dà errori di decodifica) o non parte in 8 s */
-  var passato=false;
-  var passa=function(){
-    if(mio!==tok||passato) return;
-    passato=true; clearTimeout(tf); V.onerror=null; V.removeAttribute("src"); try{V.load()}catch(e){}
-    ultimo=Date.now(); conHls(mio,u);
+  return carica[f]=richiesta;
+};
+
+// Il primo clic apre subito la finestra, anche se il codice comune è ancora in viaggio.
+function guarda(c){
+  clearTimeout(atteso); atteso=0;
+  if(window.riproduci)return riproduci(c);
+  if(!M.classList.contains("open"))pos=scrollY;
+  cur=c;
+  M.className="open"; document.body.classList.add("pl"); document.documentElement.classList.add("pl");
+  $("#titolo").textContent=c.nome;
+  const fine=ok=>{
+    if(atteso!==id)return;
+    clearTimeout(id); atteso=0;
+    if(ok&&window.riproduci)return riproduci(c);
+    delete carica["visione.js"]; ritento="?tr="+Date.now();
+    $("#titolo").textContent=canaliTV.testi.errore(c.nome,"V01");
+    M.classList.add("manca"); $("#ritenta").focus();
   };
-  V.onerror=passa; tf=setTimeout(function(){ if(!partito) passa(); },8000);
-  V.src=u; V.play().catch(function(){});
+  const id=atteso=setTimeout(fine,8000);
+  carica("visione.js").then(fine);
 }
-function apri(b){
-  cur=b; T.textContent=b.querySelector("b").textContent;
-  M.classList.add("open"); document.body.classList.add("pl");
-  avvia(); document.getElementById("closePlayer").focus();
+function chiudiLettore(){
+  clearTimeout(atteso); atteso=0; if(window.ferma)ferma(); M.className=""; clearTimeout(tb);
+  document.body.classList.remove("pl"); document.documentElement.classList.remove("pl");
+  if(fonte)fonte.focus({preventScroll:true});
+  if(scrollY!==pos)scrollTo(0,pos);
 }
-function chiudi(){
-  if(!M.classList.contains("open")) return;
-  tok++; ferma(); stato("");
-  M.classList.remove("open"); document.body.classList.remove("pl");
-  if(cur&&cur.focus) cur.focus();
-  cur=null;
-}
-document.getElementById("tv").addEventListener("click",function(e){
-  var b=e.target.closest&&e.target.closest("[data-t=canale]"); if(b) apri(b);
+$("#tv").addEventListener("click",e=>{
+  const b=e.target.closest("[data-t=canale]"); if(!b)return;
+  fonte=b; guarda({id:b.dataset.i,nome:b.querySelector("b").textContent,url:b.dataset.u,
+    soloHls:!$("#video").canPlayType("application/vnd.apple.mpegurl")});
 });
-document.getElementById("closePlayer").addEventListener("click",chiudi);
-document.getElementById("tekrar").addEventListener("click",function(){ if(cur){stato("bekle"); avvia();} });
-document.addEventListener("keydown",function(e){ if(e.key==="Escape"||e.key==="Esc") chiudi(); });
-})();
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b)return;
+  if(b.id==="closePlayer"||b.id==="chiudi")chiudiLettore();
+  if(b.id==="ritenta"||b.id==="riprova")guarda(cur);
+});
+document.addEventListener("keydown",e=>{
+  if((e.key==="Escape"||e.key==="Esc")&&M.classList.contains("open"))chiudiLettore();
+});
+requestAnimationFrame(()=>setTimeout(()=>carica("visione.js")));
 </script>
 </body>
 </html>

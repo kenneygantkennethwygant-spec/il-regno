@@ -138,6 +138,8 @@ body.vuota .porte{height:236px;margin-top:8px}
 body.vuota .sito{height:96px}
 #modal{--margine-lato:48px;display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:9999;font-size:16px;line-height:1.2}
 #modal.open{display:block}
+#ritenta{display:none}
+#modal.manca #ritenta{display:block;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
 html.pl,html.pl body{overflow-x:hidden}
 #video{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;object-fit:contain}
 .barra{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px var(--margine-lato);pointer-events:none}
@@ -243,6 +245,7 @@ body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 
 <div id="modal">
   <video id="video" playsinline></video>
+  <button id="ritenta" class="bott primo">Riprova</button>
   <div class="barra"><div class="nome"><strong id="titolo"></strong></div><button id="closePlayer" aria-label="Esci">&#10005;</button></div>
 </div>
 
@@ -487,38 +490,46 @@ function indirizzo(o){
 }
 
 const M=$("#modal");
-let cur=null, pos=0, atteso=null;
+let cur=null, pos=0, atteso=0, ritento="";
 function guarda(c){
   segnato=null;
+  clearTimeout(atteso); atteso=0;
   if(window.riproduci)return riproduci(c);
   if(!M.classList.contains("open"))pos=scrollY;
-  atteso=cur=c;
+  cur=c;
   M.className="open"; document.body.classList.add("pl"); document.documentElement.classList.add("pl");
   $("#titolo").textContent=c.nome;
-  carica("visione.js").then(ok=>{
-    if(atteso!==c)return;
-    atteso=null;
-    if(ok)return riproduci(c);
-    console.warn("lettore",c.id,"V01");
+  const fine=ok=>{
+    if(atteso!==id)return;
+    clearTimeout(id); atteso=0;
+    if(ok&&window.riproduci)return riproduci(c);
+    delete carica["visione.js"]; ritento="?"+Date.now();
     $("#titolo").textContent=`${c.nome} non disponibile ora (codice V01)`;
-  });
+    M.classList.add("manca"); $("#ritenta").focus();
+  };
+  const id=atteso=setTimeout(fine,8000);
+  carica("visione.js").then(fine);
 }
 function chiudiLettore(){
-  atteso=null; if(window.ferma)ferma(); M.className=""; clearTimeout(tb);
+  clearTimeout(atteso); atteso=0; if(window.ferma)ferma(); M.className=""; clearTimeout(tb);
   document.body.classList.remove("pl"); document.documentElement.classList.remove("pl"); clearInterval(ti);
   if(scrollY!==pos)scrollTo(0,pos);
   ora();
   if(!rinvio)return;
-  // un solo compenso dello scorrimento (Chrome ancora già la pagina): si misura dopo il disegno; vale anche per la stella (visione.js)
   rinvio=0;
   const a=fonte&&fonte.isConnected&&fonte, y=a&&a.getBoundingClientRect().top, g=$("#gruppi"), h=g.offsetHeight, s=scrollY;
   disegna(); scrollBy(0,a&&a.isConnected?a.getBoundingClientRect().top-y:g.offsetHeight-h-(scrollY-s));
 }
 let tb=0, ti=0;
-const carica=f=>carica[f]||(carica[f]=new Promise(ok=>{
-  const s=document.head.appendChild(document.createElement("script"));
-  s.src=f; s.onload=ok; s.onerror=()=>{delete carica[f]; ok(0)};
-}));
+const carica=f=>{
+  if(carica[f])return carica[f];
+  const richiesta=new Promise(ok=>{
+    const s=document.head.appendChild(document.createElement("script"));
+    s.src=f+(f==="visione.js"?ritento:""); s.onload=ok;
+    s.onerror=()=>{if(carica[f]===richiesta)delete carica[f]; ok(0)};
+  });
+  return carica[f]=richiesta;
+};
 
 let voceRicerca=false;
 function ricerca(on,dalBack){
@@ -551,7 +562,7 @@ document.addEventListener("click",e=>{
     case "crlink": case "tutti": if(!window.apriCron){crDopo=1; carica("continua.js")} return;
     case "chiudiRicerca": return ricerca(false);
     case "closePlayer": case "chiudi": return chiudiLettore();
-    case "riprova": return guarda(cur);
+    case "ritenta": case "riprova": return guarda(cur);
   }
 });
 $("#q").addEventListener("input",()=>D&&disegna());
@@ -584,7 +595,7 @@ function dopo0(){
   const sj=fetch("stato.json").then(r=>{if(!r.ok)throw 0;return r.json()}).then(s=>{STATO=ST=s}).catch(()=>{});
   Promise.all([sj,B&&B.provaLink?carica("ponte.js"):0]).then(()=>{statoNoto=true;aggiorna()});
   if(B)carica("continua.js");
-  // archivio.js si aggancia a CONFIG_HLS di visione.js: parte solo dopo che visione.js è arrivato (se manca, i Mediaset restano senza archivio)
+  // archivio.js richiede CONFIG_HLS
   carica("hls.min.js"); carica("visione.js").then(ok=>{if(ok)carica("archivio.js")});
   fetch("guida.json").then(r=>r.json()).then(g=>{GUIDA=g;aggiorna()}).catch(()=>{});
 }
