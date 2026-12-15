@@ -11,7 +11,7 @@ const testi=opzioni.testi||{
   pausa:"Pausa",riprendi:"Riprendi",fermo:"In pausa",riconnessione:"Riconnessione…",lenta:"Linea lenta, sto caricando…",
   audio:"Audio",ricomincia:"Ricomincia",diretta:"In diretta",vivo:"● in diretta",ritardo:t=>t+" dalla diretta",
   riprova:"Riprova",chiudi:"Chiudi",errore:(nome,cod)=>nome+" non disponibile ora (codice "+cod+")",
-  caduta:nome=>nome+" non risponde",tentativi:"Ho riprovato 3 volte (codice V05)",lingua:"it-IT",fuso:"Europe/Rome"
+  caduta:nome=>nome+" non risponde",tentativi:"Ho riprovato 3 volte (codice V05)",lingua:"it-IT",fuso:"Europe/Rome",live:"Live"
 };
 // Note di index.html, spostate qui perché la pagina sta sotto i 16.384 byte gzip:
 //  - palco: continua() è sincrono; dati di Muflone solo con esc() (K1).
@@ -25,58 +25,182 @@ const testi=opzioni.testi||{
 //    «I tuoi canali» nasce sopra la scheda: perciò il compenso si misura dopo il disegno (S11@98: due compensi sommati sposterebbero la scheda di 114 px).
 // Lo strato del lettore sta qui e non in index.html, che tiene solo il nero, il titolo e la ✕ (il primo clic su un canale è subito): stile,
 // comandi, errore, barra che sparisce, programma in onda. Arriva dopo la prima schermata, prima del resto di questo file.
+// Aspetto: Marea, approvata da Lorenzo il 14/12 (tavola tasks/2026-12-08-design/tavole/marea/canale.png, TV 960×540). Ogni comando
+// ha l'area da premere alta 64 px (prove TV-puntatore e A17); la forma che si vede (capsula 40, disco 56, tondo 40) la disegna il
+// suo ::before. A riposo nessun contenitore; scelto (frecce o puntatore) avorio pieno e scala 1,05; premuto avorio scuro e 0,97.
+// Veli fermi in alto e in basso che spariscono con i comandi (solo opacità: niente si ridisegna sotto il video). Niente caratteri,
+// immagini o file da fuori: le icone sono SVG scritti qui, il logo del canale è la stessa immagine già caricata nella sua scheda.
 const stile=document.head.appendChild(document.createElement("style"));
-stile.textContent=`#inonda{margin-top:3px;font-size:14px;font-weight:500;color:rgba(255,255,255,.8);text-shadow:0 0 4px #000,0 2px 6px #000;white-space:pre;overflow:hidden;text-overflow:ellipsis}
-#avanza{width:200px;max-width:100%;height:3px;margin-top:8px;border-radius:2px;background:rgba(255,255,255,.2);overflow:hidden}
-#avanza i{display:block;height:100%;width:0;background:var(--red)}
-.barra,.cmd,#tempo,#audioScelte{transition:opacity .2s}
+stile.textContent=`#modal{--avorio:#f4ede4;--avorio-giu:#ddd0c2;--inchiostro:#1b0b12;--testo-2:rgba(244,237,228,.7);--vetro:rgba(244,237,228,.11);--vetro-2:rgba(244,237,228,.17);
+  --scuro:rgba(14,7,11,.74);--rosso:#ff3048;--basso:20px;color:var(--avorio);font-family:Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#modal [hidden]{display:none!important}
+#modal .ic{display:block;flex:none;width:20px;height:20px;overflow:visible}
+#modal .barra{z-index:1;align-items:flex-start;gap:12px;padding:22px var(--margine-lato) 0;transition:opacity .2s}
+#modal .barra::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:190px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(8,4,6,.94),rgba(8,4,6,.86) 38%,rgba(8,4,6,.4) 70%,rgba(8,4,6,0))}
+#modal .nome{display:flex;align-items:flex-start;gap:14px;flex:1 1 0;min-width:0;padding:10px 0 0}
+#canaleLogo{display:flex;flex:none;align-items:center;justify-content:center;width:44px;height:44px;margin-top:-2px;border-radius:50%;background:#f7f3ef;overflow:hidden}
+#canaleLogo img{display:block;width:32px;height:32px;object-fit:contain}
+#canaleTesti{flex:1 1 auto;min-width:0}
+#canaleNome{display:flex;align-items:center;gap:10px;min-width:0}
+#modal #titolo{display:block;min-width:0;font-size:19px;line-height:24px;font-weight:500;letter-spacing:-.01em;text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dalvivo{display:flex;flex:none;align-items:center;gap:5px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--rosso)}
+#dalvivo::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+#inonda{margin-top:2px;font-size:14px;line-height:20px;font-weight:400;color:var(--testo-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#inonda .tp::before{content:"\\00b7";margin:0 6px 0 2px}
+#avanza{width:200px;max-width:100%;height:2px;margin-top:8px;border-radius:1px;background:rgba(244,237,228,.2);overflow:hidden}
+#avanza i{display:block;height:100%;width:0;background:var(--rosso)}
+#modal .cmd{position:relative;isolation:isolate;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;height:64px;max-width:100%;margin:0;
+  padding:0 16px 0 13px;border:0;border-radius:0;background:none;color:var(--avorio);font:500 14px/20px Roboto,system-ui,sans-serif;letter-spacing:.005em;
+  white-space:nowrap;text-align:left;pointer-events:auto;transform-origin:50% 50%;transition:opacity .2s,transform .12s}
+#modal .cmd::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:12px;bottom:12px;border-radius:999px;transition:background-color .12s}
+#modal .cmd>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#modal .disco{width:64px;padding:0}
+#modal .disco::before{top:4px;right:4px;bottom:4px;left:4px;border-radius:50%;background:rgba(14,7,11,.46)}
+#modal .disco .ic{width:24px;height:24px}
+#modal:not(.inpausa) #pausa .i-riprendi,#modal.inpausa #pausa .i-pausa{display:none}
+#modal .tondo{width:64px;padding:0}
+#modal .tondo::before{left:12px;right:12px}
+#modal .vela{justify-content:flex-end;padding-right:10px}
+#modal .vela::before{left:auto;right:0;width:40px;background:rgba(14,7,11,.46)}
+#modal .sx{padding-left:0}
+#modal .sx::before{left:-13px}
+#modal .dx{padding-right:0;--punto:var(--rosso)}
+#modal .dx::before{right:-16px}
+#modal #audio{margin-right:-12px}
+#audio .k{font-weight:400;opacity:.7}
+#modal #audio[aria-expanded=true]::before{background:var(--vetro-2)}
+#modal .sec{padding:0 22px 0 18px;gap:10px;font-size:16px}
+#modal .sec::before{top:8px;bottom:8px;background:var(--vetro)}
+#modal .pri::before{background:var(--vetro-2)}
+#modal .voce{justify-content:flex-start;gap:10px;width:100%;padding:0 14px;font-size:16px;color:var(--testo-2)}
+#modal .voce::before{top:10px;bottom:10px;border-radius:12px}
+#modal .voce[aria-pressed=true]{color:var(--avorio)}
+#modal .voce .ic,#modal .voce .posto{width:18px;height:18px;flex:none}
+#modal .voce .ic{color:var(--rosso)}
+#modal :focus{outline:none}
+#modal .cmd.cmd:focus-visible{color:var(--inchiostro);transform:scale(1.05);--punto:#d0122c}
+#modal .cmd.cmd:focus-visible::before{background:var(--avorio)}
+#modal .voce.voce.voce:focus-visible{transform:none}
+@media not all and (pointer:coarse){
+  #modal .cmd.cmd:hover{color:var(--inchiostro);transform:scale(1.05);--punto:#d0122c}
+  #modal .cmd.cmd:hover::before{background:var(--avorio)}
+  #modal .voce.voce.voce:hover{transform:none}
+  #modal #linea:hover .binario{background:rgba(244,237,228,.36)}
+  #modal #linea:hover #punto{transform:scale(1.6)}
+}
+#modal .cmd.cmd:active{color:var(--inchiostro);transform:none;--punto:#d0122c}
+#modal .cmd.cmd:active::before{background:var(--avorio-giu);transform:scale(.97)}
+#modal .voce.voce.voce:active{transform:none}
+#modal .cmd,#modal #tempo,#modal #audioScelte{transition:opacity .2s,transform .12s}
 #modal.nasc:not(.errore) .barra,#modal.nasc:not(.errore) .cmd,#modal.nasc:not(.errore) #tempo,#modal.nasc:not(.errore) #audioScelte{opacity:0}
 #modal.nasc:not(.errore) #closePlayer,#modal.nasc:not(.errore) .cmd,#modal.nasc:not(.errore) #linea{pointer-events:none}
 #modal.nasc.inpausa:not(.errore) #diretta{opacity:1;pointer-events:auto}
-.cmd{flex:none;max-width:100%;height:64px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);
-  font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto}
-#audio{min-width:0;flex:0 1 auto}
-#audioScelte{position:absolute;top:80px;right:var(--margine-lato);z-index:3;display:flex;flex-direction:column;gap:6px;padding:6px;min-width:250px;border-radius:20px;border:1px solid var(--line);background:rgba(12,13,18,.94)}
-#audioScelte .cmd{display:flex;align-items:center;gap:12px;border-color:transparent;background:transparent;text-align:left}
-#audioScelte .cmd::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;border:2px solid rgba(255,255,255,.5)}
-#audioScelte [aria-pressed=true]::before{background:var(--red);border-color:var(--red)}
-#basso{position:absolute;left:var(--margine-lato);right:var(--margine-lato);bottom:var(--gut);z-index:2;display:flex;flex-direction:column;pointer-events:none}
-.riga{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-#pausa{width:64px;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92);border-color:transparent;color:#07080b}
-#pausa svg{width:26px;height:26px;fill:currentColor}
-#modal:not(.inpausa) #pausa .i-riprendi,#modal.inpausa #pausa .i-pausa{display:none}
-.tondo{min-width:64px;padding:0 14px}
-#diretta{margin-left:auto;background:var(--red);border-color:var(--red)}
-#tempo{display:flex;align-items:center;gap:14px;margin-bottom:6px}
-#lineaInizio,#lineaFine,#ritardo{flex:none;font-size:13px;font-weight:600;text-shadow:0 0 4px #000,0 2px 6px #000}
-#linea{position:relative;flex:1 1 0;min-width:0;height:64px;cursor:pointer;pointer-events:auto}
-#linea .binario{position:absolute;left:0;right:0;top:41px;height:5px;border-radius:3px;background:rgba(255,255,255,.22)}
-#linea i{position:absolute;top:0;bottom:0;border-radius:3px}
-#rivedibile{background:rgba(255,255,255,.45)}
-#visto{background:var(--red)}
-.binario #vivo{top:-6px;width:3px;height:17px;margin-left:-1.5px;border-radius:2px;background:var(--red)}
-.binario #punto{top:-7px;width:19px;height:19px;margin-left:-9.5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
-#ritardo{position:absolute;top:10px;transform:translateX(-50%);white-space:nowrap}
-#ritardo.vivo{color:#ff6b7c}
-#inpausa,#riconnessione,#lenta{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:10px 24px;border-radius:999px;background:rgba(0,0,0,.6);
-  font-size:20px;font-weight:700;white-space:nowrap;pointer-events:none}
-#riconnessione,#lenta{font-size:16px;font-weight:600}
-#err{display:none;position:absolute;inset:0;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:#000;text-align:center;padding:0 var(--gut)}
+#modal.nasc.inpausa:not(.errore) #diretta::before{background:var(--scuro)}
+#modal #audioScelte{position:absolute;top:86px;right:var(--margine-lato);z-index:3;display:flex;flex-direction:column;width:248px;max-width:calc(100% - 2*var(--margine-lato));
+  padding:4px 8px 8px;border-radius:20px;background:#1a0d13;box-shadow:0 0 0 1px rgba(244,237,228,.08)}
+#audioScelte .capo{padding:10px 14px 2px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--testo-2)}
+#modal #basso{position:absolute;left:var(--margine-lato);right:var(--margine-lato);bottom:var(--basso);z-index:2;display:flex;flex-direction:column;pointer-events:none}
+#modal #basso::before{content:"";position:absolute;z-index:-1;left:calc(-1*var(--margine-lato));right:calc(-1*var(--margine-lato));top:-90px;bottom:calc(-1*var(--basso));
+  pointer-events:none;background:linear-gradient(180deg,rgba(8,4,6,0),rgba(8,4,6,.5) 40%,rgba(8,4,6,.9));transition:opacity .2s}
+#modal.nasc:not(.errore) #basso::before,#modal.errore #basso::before,#modal.errore .barra::before{opacity:0}
+#modal .riga{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:10px}
+#modal .ala{display:flex;align-items:center;gap:4px;min-width:0}
+#modal .destra{justify-content:flex-end}
+#modal #indietro30{margin-left:auto}
+#modal #avanti30{margin-right:auto}
+#modal #tempo{display:flex;align-items:flex-end;gap:16px;font-variant-numeric:tabular-nums}
+#modal #lineaInizio,#modal #lineaFine{flex:none;padding-bottom:8px;font-size:14px;line-height:20px;font-weight:500;text-shadow:none}
+#modal #lineaFine{color:var(--testo-2)}
+#modal #linea{position:relative;flex:1 1 0;min-width:0;height:64px;cursor:pointer;pointer-events:auto}
+#modal #linea .binario{position:absolute;left:0;right:0;top:44px;height:4px;border-radius:2px;background:rgba(244,237,228,.22);transition:background-color .12s}
+#modal #linea i{position:absolute;top:0;bottom:0;border-radius:2px}
+#modal #rivedibile{background:rgba(244,237,228,.42)}
+#modal #visto{background:var(--rosso)}
+#modal .binario #vivo{top:-4px;bottom:auto;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--rosso)}
+#modal .binario #punto{top:50%;bottom:auto;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--avorio);transition:transform .12s}
+#modal #ritardo{position:absolute;top:4px;display:flex;align-items:center;height:26px;padding:0 10px;border-radius:13px;background:rgba(14,7,11,.8);color:var(--avorio);
+  font-size:13px;line-height:16px;font-weight:500;white-space:nowrap;text-shadow:none;transform:translateX(-50%)}
+#modal #ritardo.vivo{color:#ff8593}
+#modal #inpausa,#modal #riconnessione,#modal #lenta{z-index:3}
+#modal #inpausa{position:absolute;left:var(--margine-lato);bottom:calc(var(--basso) + 76px + var(--su-tempo,0px) + var(--su-righe,0px));display:flex;align-items:center;gap:8px;
+  height:32px;padding:0 14px 0 10px;border-radius:16px;background:var(--scuro);font-size:14px;line-height:20px;font-weight:500;white-space:nowrap;pointer-events:none}
+#modal #inpausa .ic{width:16px;height:16px}
+#modal #riconnessione,#modal #lenta{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 2*var(--margine-lato));
+  height:48px;padding:0 20px 0 14px;border-radius:24px;background:var(--scuro);color:rgba(244,237,228,.86);font-size:16px;line-height:22px;font-weight:400;white-space:nowrap;
+  overflow:hidden;pointer-events:none}
+#modal #riconnessione::before,#modal #lenta::before{content:"";flex:none;width:24px;height:24px;animation:mufloneRuota 1s linear infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.9' fill='none' stroke='rgba(244,237,228,.16)' stroke-width='2.2'/%3E%3Cpath d='M12 1.1a10.9 10.9 0 0 1 10.9 10.9' fill='none' stroke='%23ff3048' stroke-width='2.2'/%3E%3C/svg%3E") center/24px 24px no-repeat}
+@keyframes mufloneRuota{to{transform:rotate(360deg)}}
+#modal #err{display:none;position:absolute;top:0;right:0;bottom:0;left:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;padding:0 var(--margine-lato);text-align:left;
+  background:radial-gradient(90% 80% at 0 0,#3a0f1d,rgba(58,15,29,.3) 45%,rgba(14,7,11,0) 75%),#0e070b}
 #modal.errore #err{display:flex}
 #modal.errore #video{visibility:hidden}
 #modal.manca #basso{display:none}
-#err p{margin:0;font-size:22px;font-weight:700}
-#err #errcod{margin-top:-12px;font-size:15px;font-weight:500;color:var(--muted)}
-#err #errcod:empty{display:none}
+#modal #err p{margin:0}
+#modal #errmsg{max-width:640px;font-size:30px;line-height:34px;font-weight:500;letter-spacing:-.02em}
+#modal #errcod{margin-top:10px;max-width:560px;font-size:16px;line-height:22px;font-weight:400;color:var(--testo-2)}
+#modal #errcod:empty{display:none}
+#modal #err div{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
 #modal.errore #pausa,#modal.errore #audio,#modal.errore #audioScelte,#modal.errore #diretta,#modal.errore #inpausa,#modal.errore #riconnessione,#modal.errore #lenta,
-#modal.errore #tempo,#modal.errore #ricomincia,#modal.errore #indietro30,#modal.errore #avanti30{display:none}
-#err div{display:flex;gap:16px}
-#err button{height:64px;min-width:160px;padding:0 28px;border-radius:999px;border:1px solid var(--line);background:#11131a;font-size:17px;font-weight:700}
-#err #riprova{background:var(--red);border-color:var(--red)}
-@media(max-width:700px){.cmd{padding:0 14px}.riga{gap:8px}}`;
-if(opzioni.guida)$(".nome").insertAdjacentHTML("beforeend",'<div id="inonda" hidden></div><div id="avanza" hidden><i></i></div>');
-$("#closePlayer").insertAdjacentHTML("beforebegin",'<button class="cmd" id="audio" hidden></button>');
-M.insertAdjacentHTML("beforeend",`<div id="audioScelte" hidden></div><div id="inpausa" hidden>${testi.fermo}</div><div id="riconnessione" hidden>${testi.riconnessione}</div><div id="lenta" hidden>${testi.lenta}</div><div id="basso"><div id="tempo" hidden><span id="lineaInizio"></span><div id="linea"><span id="ritardo"></span><div class="binario"><i id="rivedibile"></i><i id="visto"></i><i id="vivo"></i><i id="punto"></i></div></div><span id="lineaFine"></span></div><div class="riga"><button class="cmd" id="ricomincia" hidden>${testi.ricomincia}</button><button class="cmd tondo" id="indietro30" hidden>&minus;30 s</button><button class="cmd" id="pausa" aria-label="${testi.pausa}"><svg class="i-pausa" viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><svg class="i-riprendi" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button><button class="cmd tondo" id="avanti30" hidden>+30 s</button><button class="cmd" id="diretta" hidden>${testi.diretta}</button></div></div><div id="err"><p id="errmsg"></p><p id="errcod"></p><div><button id="riprova">${testi.riprova}</button><button id="chiudi">${testi.chiudi}</button></div></div>`);
+#modal.errore #tempo,#modal.errore #ricomincia,#modal.errore #indietro30,#modal.errore #avanti30,#modal.errore #dalvivo,#modal.manca #dalvivo{display:none}
+@media(max-width:720px){
+  #modal{--margine-lato:20px;--basso:16px;--su-righe:64px}
+  #modal #canaleLogo,#audio .k{display:none!important}
+  #modal .barra{padding-top:12px}
+  #modal #audioScelte{top:76px}
+  #modal .riga{display:flex;flex-wrap:wrap;justify-content:center;column-gap:4px}
+  #modal .riga::after{content:"";flex-basis:100%;order:4}
+  #modal .ala{display:contents}
+  #modal #ricomincia{order:1;margin-right:auto}
+  #modal #stella{order:2;margin-left:auto}
+  #modal #diretta{order:3;margin-left:auto}
+  #modal #stella+#diretta{margin-left:0}
+  #modal #indietro30{order:5;margin:0}
+  #modal #pausa{order:6}
+  #modal #avanti30{order:7;margin:0}
+  #modal #errmsg{font-size:24px;line-height:28px}
+}`;
+// Icone di Marea (tasks/2026-12-08-design/tavole/marea/icone.js): griglia 24, tratto 2. Le cifre dentro ±30 sono tracciati, non testo:
+// un <text> conterebbe come scritta sotto i 12 px (S1).
+const ICO=(d,c)=>'<svg class="ic'+(c?" "+c:"")+'" viewBox="0 0 24 24" aria-hidden="true">'+d+"</svg>";
+const TR='fill="none" stroke="currentColor" stroke-width="2"', PI='fill="currentColor"';
+const TRENTA='<path d="M7.8 10.4C8.2 9.95 8.8 9.7 9.45 9.7c.95 0 1.6.55 1.6 1.4 0 .9-.7 1.75-1.85 1.75 1.25 0 2 .65 2 1.6S10.45 16 9.4 16c-.7 0-1.3-.25-1.7-.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14.35" cy="12.85" rx="1.75" ry="3.15" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+const IC={
+  inizio:ICO('<rect x="5" y="5" width="2.4" height="14" rx=".6" '+PI+'/><path d="M19 6.1v11.8c0 .78-.85 1.26-1.52.86L8.9 13.7a.95.95 0 010-1.62l8.58-5.15c.67-.4 1.52.08 1.52.86z" '+PI+'/>'),
+  meno30:ICO('<path d="M5.07 8.9A8 8 0 1 0 13.39 5.02" '+TR+'/><path d="M8.3 4.9L12.9 2V7.8Z" '+PI+'/>'+TRENTA),
+  piu30:ICO('<path d="M18.93 8.9A8 8 0 1 1 10.61 5.02" '+TR+'/><path d="M15.7 4.9L11.1 2V7.8Z" '+PI+'/>'+TRENTA),
+  pausa:c=>ICO('<rect x="6.5" y="5" width="3.6" height="14" rx="1" '+PI+'/><rect x="13.9" y="5" width="3.6" height="14" rx="1" '+PI+'/>',c),
+  play:ICO('<path d="M8 5.2v13.6c0 .8.86 1.28 1.54.86l10.6-6.8a1 1 0 000-1.72L9.54 4.34C8.86 3.92 8 4.4 8 5.2z" '+PI+'/>',"i-riprendi"),
+  diretta:ICO('<circle cx="12" cy="12" r="2.6" fill="var(--punto,currentColor)"/><path d="M15.96 8.04a5.6 5.6 0 010 7.92M8.04 8.04a5.6 5.6 0 000 7.92M18.29 5.02a9.4 9.4 0 010 13.96M5.71 5.02a9.4 9.4 0 000 13.96" '+TR+'/>'),
+  audio:ICO('<rect x="3.5" y="10" width="2" height="4" rx="1" '+PI+'/><rect x="7.5" y="6.5" width="2" height="11" rx="1" '+PI+'/><rect x="11.5" y="3.5" width="2" height="17" rx="1" '+PI+'/><rect x="15.5" y="7.5" width="2" height="9" rx="1" '+PI+'/><rect x="19.5" y="10.5" width="2" height="3" rx="1" '+PI+'/>'),
+  chiudi:ICO('<path d="M6.3 6.3l11.4 11.4M17.7 6.3L6.3 17.7" '+TR+'/>'),
+  riprova:ICO('<path d="M18.58 8.8A7.6 7.6 0 1 1 10.68 5.12" '+TR+'/><path d="M15.7 5L11.1 2.1V7.9Z" '+PI+'/>'),
+  spunta:ICO('<path d="M4.8 12.6l4.6 4.4 9.8-10" '+TR+'/>')
+};
+// Nome del canale: logo (se la sua scheda l'ha già caricato), nome, LIVE; sotto, se c'è la guida, il programma in onda e la barretta.
+$(".nome").insertAdjacentHTML("afterbegin",'<span id="canaleLogo" hidden><img alt=""></span><div id="canaleTesti"><div id="canaleNome"></div></div>');
+$("#canaleNome").append($("#titolo"));
+$("#canaleNome").insertAdjacentHTML("beforeend",'<span id="dalvivo"></span>');
+$("#dalvivo").textContent=testi.live||"Live";
+if(opzioni.guida)$("#canaleTesti").insertAdjacentHTML("beforeend",'<div id="inonda" hidden><span></span> <span class="tp"></span></div><div id="avanza" hidden><i></i></div>');
+const X=$("#closePlayer");
+X.classList.add("cmd","tondo","vela"); X.innerHTML=IC.chiudi;
+if(!X.getAttribute("aria-label"))X.setAttribute("aria-label",testi.chiudi);
+X.insertAdjacentHTML("beforebegin",'<button class="cmd" id="audio" aria-expanded="false" hidden>'+IC.audio+'<span><span class="k"></span> <span class="v"></span></span></button>');
+$("#audio .k").textContent=testi.audio+":";
+M.insertAdjacentHTML("beforeend",`<div id="audioScelte" hidden></div><div id="inpausa" hidden>${IC.pausa()}<span>${testi.fermo}</span></div><div id="riconnessione" hidden>${testi.riconnessione}</div><div id="lenta" hidden>${testi.lenta}</div><div id="basso"><div id="tempo" hidden><span id="lineaInizio"></span><div id="linea"><span id="ritardo"></span><div class="binario"><i id="rivedibile"></i><i id="visto"></i><i id="vivo"></i><i id="punto"></i></div></div><span id="lineaFine"></span></div><div class="riga"><div class="ala"><button class="cmd sx" id="ricomincia" aria-label="${testi.ricomincia}" hidden>${IC.inizio}<span>${testi.ricomincia}</span></button><button class="cmd" id="indietro30" hidden>${IC.meno30}<span>&minus;30 s</span></button></div><button class="cmd disco" id="pausa" aria-label="${testi.pausa}">${IC.pausa("i-pausa")}${IC.play}</button><div class="ala destra"><button class="cmd" id="avanti30" hidden>${IC.piu30}<span>+30 s</span></button><button class="cmd dx" id="diretta" hidden>${IC.diretta}<span>${testi.diretta}</span></button></div></div></div><div id="err"><p id="errmsg"></p><p id="errcod"></p><div><button class="cmd sec pri" id="riprova">${IC.riprova}<span>${testi.riprova}</span></button><button class="cmd sec" id="chiudi"><span>${testi.chiudi}</span></button></div></div>`);
+// il logo nel lettore è quello della scheda da cui si parte, se l'ha già mostrato: stesso indirizzo, nessuna richiesta nuova
+function logoCanale(c){
+  const box=$("#canaleLogo"), img=box.firstChild;
+  let s=null;
+  try{s=document.querySelector('[data-t="canale"][data-i="'+CSS.escape(String(c.id))+'"] .ok img')}catch(e){}
+  const u=s&&(s.currentSrc||s.src);
+  box.hidden=!u;
+  if(!u)return;
+  if(img.getAttribute("src")!==u)img.src=u;
+  box.style.backgroundColor=getComputedStyle(s.parentNode).backgroundColor;
+}
 let tocco=false;
 const nascosti=()=>M.classList.contains("nasc")&&!M.classList.contains("errore");
 M.addEventListener("pointerdown",()=>{tocco=nascosti()},true);
@@ -85,8 +209,8 @@ function inOnda(c){
   const p=opzioni.guida(c), ok=!!p;
   $("#inonda").hidden=$("#avanza").hidden=!ok;
   if(!ok)return;
-  const i=Date.parse(p.i), f=Date.parse(p.f);
-  $("#inonda").textContent=p.i.slice(11,16)+" – "+p.f.slice(11,16)+"  "+p.t;
+  const i=Date.parse(p.i), f=Date.parse(p.f), r=$("#inonda");
+  r.firstChild.textContent=p.i.slice(11,16)+" – "+p.f.slice(11,16); r.lastChild.textContent=p.t;   // il «·» fra i due lo disegna lo stile
   $("#avanza i").style.width=Math.max(0,Math.min(100,(Date.now()-i)/(f-i)*100)).toFixed(1)+"%";
 }
 function mostraBarra(forza){
@@ -156,7 +280,7 @@ function riproduci(c){
   if(!M.classList.contains("open"))pos=scrollY;
   ferma(); cur=c;
   M.className="open"; document.body.classList.add("pl"); document.documentElement.classList.add("pl"); mostraBarra(true);
-  $("#titolo").textContent=c.nome;
+  $("#titolo").textContent=c.nome; logoCanale(c);
   if(opzioni.guida){inOnda(c); clearInterval(ti); ti=setInterval(()=>inOnda(c),60000)}
   tt=setInterval(()=>{if(!M.classList.contains("nasc")||M.classList.contains("inpausa"))aggiornaTempo()},1000);   // la linea si ridisegna solo se si vede, o in pausa per «In diretta»
   if(opzioni.preferiti)aggiornaStella();
@@ -323,16 +447,18 @@ function suHls(url,k){
 }
 V.onprogress=()=>{if(!hls)dato=pezzo=Date.now()};
 // tracce audio: se il flusso ne offre più d'una (Rai: Italiano, Lingua Originale, Audiodescrizione) «Audio: …» apre la scelta
+const scelteAudio=on=>{$("#audioScelte").hidden=!on; $("#audio").setAttribute("aria-expanded",on)};
 function aggiornaAudio(){
   const t=hls?hls.audioTracks:[], vari=t.length>1;
   $("#audio").hidden=!vari;
-  if(!vari)return void($("#audioScelte").hidden=true);
+  if(!vari)return void scelteAudio(false);
   const i=hls.audioTrack>=0?hls.audioTrack:Math.max(0,t.findIndex(a=>a.default));
-  $("#audio").textContent=testi.audio+": "+t[i].name;
-  const elenco=$("#audioScelte"); elenco.textContent="";
+  $("#audio .v").textContent=t[i].name;
+  const elenco=$("#audioScelte"); elenco.innerHTML='<div class="capo"></div>'; elenco.firstChild.textContent=testi.audio;
   t.forEach((a,n)=>{
-    const b=document.createElement("button"); b.className="cmd"; b.dataset.a=n;
-    b.setAttribute("aria-pressed",n===i); b.textContent=a.name; elenco.appendChild(b);
+    const b=document.createElement("button"); b.className="cmd voce"; b.dataset.a=n;
+    b.setAttribute("aria-pressed",n===i); b.innerHTML=n===i?IC.spunta:'<span class="posto"></span>';
+    b.appendChild(document.createTextNode(a.name)); elenco.appendChild(b);   // il nome viene dal flusso: solo come testo
   });
 }
 // dopo una riconnessione l'istanza di hls.js riparte dalla traccia predefinita: si rimette quella scelta
@@ -343,7 +469,7 @@ function riapplicaAudio(){
 }
 function scegliAudio(n){
   if(hls){hls.audioTrack=n; traccia=hls.audioTracks[n].name}
-  $("#audioScelte").hidden=true;
+  scelteAudio(false);
 }
 // Rai: l'indirizzo con gettone lo chiede Muflone al momento (risposta in ilRegnoRai); poi lo legge hls.js
 function chiediRai(c,k){
@@ -385,7 +511,8 @@ function vaiA(t,a,rif){
   t=f&&f.start>=da&&f.start<w.vivo?f.start+.1:Math.min(w.vivo,Math.max(da,t));
   if(Math.abs(t-V.currentTime)>.5)V.currentTime=t; aggiornaTempo();
 }
-function senzaTempo(){tempo=null; ["#tempo","#ricomincia","#indietro30","#avanti30"].forEach(x=>$(x).hidden=true)}
+// --su-tempo alza «In pausa» sopra la linea quando la linea c'è
+function senzaTempo(){tempo=null; M.style.removeProperty("--su-tempo"); ["#tempo","#ricomincia","#indietro30","#avanti30"].forEach(x=>$(x).hidden=true)}
 const oraMin=ms=>new Date(ms).toLocaleTimeString(testi.lingua,{hour:"2-digit",minute:"2-digit",timeZone:testi.fuso});
 const scrivi=(el,t)=>{if(el.textContent!==t)el.textContent=t};
 const metti=(s,k,v)=>{const e=$(s).style; if(e[k]!==v)e[k]=v};
@@ -395,7 +522,7 @@ function aggiornaTempo(){
   const l=limiti(w), t=V.currentTime, dietro=Math.max(0,w.vivo-t), indietro=dietro>=15, ora=w.ora(t), adesso=Date.now();
   // senza guida la linea va dal punto più vecchio alla diretta
   const i=l.p?Date.parse(l.p.i):w.ora(w.min), f=l.p?Date.parse(l.p.f):adesso;
-  if(!tempo)mostraBarra();   // arrivano con l'immagine: si vedono 3 s anche dopo un'apertura lenta
+  if(!tempo){mostraBarra(); M.style.setProperty("--su-tempo","64px")}   // arrivano con l'immagine: si vedono 3 s anche dopo un'apertura lenta
   tempo={i,f,w};
   const x=ms=>Math.max(0,Math.min(1,(ms-i)/(f-i||1))), pc=v=>(v*100).toFixed(1)+"%", r=x(Math.max(i,w.ora(w.min))), v=x(adesso), q=x(ora);
   scrivi($("#lineaInizio"),l.p?l.p.i.slice(11,16):oraMin(i)); scrivi($("#lineaFine"),l.p?l.p.f.slice(11,16):oraMin(f));
@@ -429,7 +556,7 @@ document.addEventListener("click",e=>{
     case "indietro30": return vaiA(V.currentTime-30,1);
     case "avanti30": return vaiA(V.currentTime+30,1);
     case "pausa": if(avviato)V.paused?V.play().catch(()=>{}):V.pause(); return;
-    case "audio": $("#audioScelte").hidden=!$("#audioScelte").hidden; return;
+    case "audio": return scelteAudio($("#audioScelte").hidden);
   }
 });
 
@@ -439,11 +566,10 @@ document.addEventListener("click",e=>{
 (()=>{
   if(!opzioni.preferiti)return;
   const st=document.createElement("button"), pa=document.createElement("div");
-  st.id="stella"; st.className="cmd"; pa.id="avvisoPref"; pa.hidden=true;
-  st.style.cssText="width:64px;padding:0;display:flex;align-items:center;justify-content:center";
-  pa.style.cssText="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);padding:10px 24px;border-radius:999px;background:rgba(0,0,0,.6);font-size:16px;font-weight:600;white-space:nowrap;pointer-events:none";
-  st.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2.8l2.75 5.9 6.45.75-4.8 4.4 1.3 6.35L12 17l-5.7 3.2 1.3-6.35-4.8-4.4 6.45-.75z" stroke-width="1.8" stroke-linejoin="round"/></svg>';
-  $(".riga").insertBefore(st,$("#diretta")); M.appendChild(pa);
+  st.id="stella"; st.className="cmd tondo"; pa.id="avvisoPref"; pa.hidden=true;
+  pa.style.cssText="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;height:44px;padding:0 20px;border-radius:22px;background:rgba(14,7,11,.8);font-size:15px;line-height:20px;font-weight:500;white-space:nowrap;pointer-events:none";
+  st.innerHTML='<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.47 5.29 5.8.7-4.28 3.97 1.12 5.73L12 16.43l-5.11 2.86 1.12-5.73L3.73 9.59l5.8-.7z" stroke-width="2" stroke-linejoin="round"/></svg>';
+  $("#diretta").parentNode.insertBefore(st,$("#diretta")); M.appendChild(pa);
   const st2=document.createElement("style");
   st2.textContent="#modal.errore #stella,#modal.errore #avvisoPref{display:none}";
   document.head.appendChild(st2);
@@ -451,7 +577,7 @@ document.addEventListener("click",e=>{
   const piena=()=>!!cur&&jx("ilregno.preferiti",[]).includes(cur.id);
   window.aggiornaStella=()=>{
     const p=piena(), v=st.firstElementChild;
-    v.style.fill=p?"#ff3048":"none"; v.style.stroke=p?"#ff3048":"#fff";
+    v.style.fill=p?"#ff3048":"none"; v.style.stroke=p?"#ff3048":"currentColor";   // currentColor: inchiostro quando la stella è scelta (avorio)
     st.setAttribute("aria-label",p?"Togli dai preferiti":"Aggiungi ai preferiti"); st.setAttribute("aria-pressed",p);
   };
   st.addEventListener("click",()=>{

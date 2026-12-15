@@ -6,46 +6,46 @@
 <meta name="robots" content="noindex">
 <title>Il Regno · Admin</title>
 <style>
-/* Stessa grafica di bozze/R-sfondo-1: fondo nero, rosso #ff3048, sfondo «Luci»; comandi alti almeno 64 px, testo almeno 16 px */
-:root{--bg:#07080b;--panel:#101217;--card:#0d0f14;--text:#f6f7f9;--muted:#a3a6b2;--red:#ff3048;--yellow:#ffc531;--green:#2fd06b;
-  --line:rgba(255,255,255,.10);--gut:24px}
+/* Marea. Comandi da 64 px sul televisore, campi e azioni su righe distinte sul telefono. */
+:root{color-scheme:dark;--bg:#0e070b;--panel:#1a0d13;--card:#211218;--text:#f4ede4;--muted:#c0b2b3;--red:#ff3048;--yellow:#ffc531;--green:#3ccf86;
+  --line:#f4ede425;--gut:clamp(12px,4vw,48px)}
 *{box-sizing:border-box}
-html,body{margin:0}
-body{min-height:100vh;color:var(--text);font:17px/1.25 Roboto,system-ui,sans-serif;background-color:var(--bg);
-  background-image:radial-gradient(ellipse 70% 55% at 8% 0%,rgba(255,48,72,.22),transparent 70%),radial-gradient(ellipse 60% 50% at 100% 100%,rgba(140,20,60,.30),transparent 70%),radial-gradient(ellipse 50% 40% at 85% 10%,rgba(90,40,160,.16),transparent 70%),linear-gradient(180deg,#0b0a10,#07080b);
-  background-attachment:fixed;overflow-x:hidden}
+html,body{margin:0;scroll-padding-top:92px}
+body{min-height:100vh;color:var(--text);font:16px/1.35 Roboto,system-ui,sans-serif;
+  background:radial-gradient(ellipse 75% 420px at 0 0,#3a101e,transparent),var(--bg)}
+:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
 .wrap{max-width:1100px;margin:0 auto;padding:0 var(--gut) 96px}
 
 .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;height:80px;padding:8px 0;margin:0 calc(-1*var(--gut));padding-left:var(--gut);padding-right:var(--gut);
-  background:#07080b;border-bottom:1px solid var(--line)}
+  background:var(--bg);border-bottom:1px solid var(--line)}
 .logo{font-size:27px;font-weight:900;letter-spacing:.5px;white-space:nowrap}
-.logo span{color:var(--red)}
+.logo svg{width:96px;vertical-align:middle}
 .logo small{font-size:18px;font-weight:600;color:var(--muted);margin-left:8px}
 .sp{flex:1}
-.btn{height:64px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:#11131a;font-size:17px;font-weight:700;white-space:nowrap;
+.btn{height:64px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:#f4ede414;font-size:17px;font-weight:500;white-space:nowrap;
   display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:var(--text)}
-.btn:hover{border-color:rgba(255,48,72,.6)}
-.btn.rosso{background:var(--red);border-color:var(--red);color:#fff}
-.btn.rosso:hover{border-color:#fff}
+.btn:hover{border-color:var(--text)}
+.btn.rosso{background:var(--text);border-color:transparent;color:var(--bg)}
+.btn.rosso:hover,.btn.rosso:active{background:#ddd0c2}
 .btn.giallo{border-color:var(--yellow);color:var(--yellow)}
 .btn[disabled]{opacity:.35;cursor:default}
 .btn.mv{width:64px;padding:0;border-radius:14px;font-size:20px;flex:0 0 auto}
 
-h2{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:20px;font-weight:800}
+h2{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:20px;font-weight:600}
 h2::before{content:"";width:4px;height:18px;background:var(--red);border-radius:2px}
 h2 small{font-size:16px;font-weight:400;color:var(--muted)}
 h2 .btn{margin-left:auto}
-h3{margin:14px 0 8px;font-size:17px;font-weight:700;color:var(--muted)}
+h3{margin:14px 0 8px;font-size:17px;font-weight:500;color:var(--muted)}
 
 .stato{display:inline-block;width:12px;height:12px;border-radius:50%;flex:0 0 auto}
 .stato.ko{background:var(--yellow);box-shadow:0 0 0 3px rgba(255,197,49,.18)}
 
 .voce{flex:1;min-width:0;height:64px;display:flex;align-items:center;gap:12px;padding:0 16px;text-align:left;
   background:var(--card);border:1px solid var(--line);border-radius:14px}
-.voce:hover{border-color:rgba(255,48,72,.6);background:#13151c}
-.voce b{font-size:17px;font-weight:700;white-space:nowrap}
+.voce:hover{border-color:var(--text);background:#38202b}
+.voce b{font-size:17px;font-weight:500;white-space:nowrap}
 .voce small{font-size:16px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .voce .nome{flex:0 0 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis}
 .voce.ko{border-style:dashed;border-color:rgba(255,197,49,.5)}
@@ -55,7 +55,7 @@ h3{margin:14px 0 8px;font-size:17px;font-weight:700;color:var(--muted)}
 .scheda .r{display:flex;gap:8px;align-items:center}
 .scheda .r>*{min-width:0}
 .scheda .nome{flex:1 1 0}.scheda .url{flex:2 1 0}.scheda .gr{flex:1 1 0}.scheda .sg{flex:0 0 110px}.scheda .rai{flex:0 0 130px}
-.scheda input,.scheda select{width:100%;height:64px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:#0b0c10;font-size:17px}
+.scheda input,.scheda select{width:100%;height:64px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:var(--bg);font-size:17px}
 .scheda .btn{height:64px}
 
 .problemi{background:rgba(255,197,49,.07);border:1px solid rgba(255,197,49,.35);border-radius:14px;padding:4px 14px 14px;margin-top:16px}
@@ -72,25 +72,49 @@ h3{margin:14px 0 8px;font-size:17px;font-weight:700;color:var(--muted)}
 .form h1{font-size:24px;margin:0 0 14px}
 label{display:block;margin:14px 0 6px;color:var(--muted);font-size:16px}
 input[type=text],input[type=email],input[type=password]{width:100%;height:64px;padding:0 16px;border-radius:14px;border:1px solid rgba(255,255,255,.22);
-  background:#0b0c10;font-size:18px}
+  background:var(--bg);font-size:18px}
 input:focus{outline:2px solid var(--red);outline-offset:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips .btn{padding:0 18px}
-.chips .btn.on{background:var(--red);border-color:var(--red);color:#fff}
+.chips .btn.on{background:var(--text);border-color:transparent;color:var(--bg)}
 .azioni{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .hint{color:var(--muted);font-size:16px;margin:6px 0 0}
 
 #msg{position:fixed;left:0;right:0;bottom:0;z-index:9;padding:16px var(--gut);min-height:64px;display:flex;align-items:center;justify-content:center;
-  background:#181b22;border-top:1px solid var(--line);font-size:18px;font-weight:600;cursor:pointer}
+  background:var(--panel);border-top:1px solid var(--line);font-size:18px;font-weight:600;cursor:pointer}
 #msg.err{background:#3a1018;border-top-color:var(--red)}
 #msg.ok{background:#0f2a1a;border-top-color:var(--green)}
 #msg[hidden]{display:none}
+.top .logo{display:flex;align-items:center}
+.scheda{scroll-margin-block:8px}
+.scheda select{color:var(--text);font-family:inherit}
+.griglia{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.voce b{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:780px){
+  html{scroll-padding-top:112px}
+  .top{flex-wrap:wrap;gap:6px;min-height:54px;height:auto;padding-block:10px}
+  .logo small{font-size:15px}
+  #barra:not(:empty){width:100%;margin-top:4px}
+  #barra .btn{flex:1;padding-inline:8px;font-size:16px}
+  .btn,.scheda .btn,.voce,.scheda select,input[type=text],input[type=email],input[type=password]{height:48px}
+  .scheda .r{flex-wrap:wrap}
+  .scheda .nome{flex:1 1 80%}
+  .scheda .url,.scheda .gr{flex:1 1 100%}
+  .scheda .sg,.scheda .rai{flex:1 1 42%}
+  .scheda .sp{display:none}
+  .scheda .btn.mv{width:48px}
+  .scheda .btn.giallo{margin-left:auto;padding-inline:10px}
+  .problemi{padding-inline:10px}
+  .sitoko .btn{max-width:100%;height:auto;min-height:48px;white-space:normal}
+  h2{flex-wrap:wrap}
+  .azioni .btn,.chips .btn{max-width:100%;white-space:normal}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="logo">IL <span>REGNO</span><small>Admin</small></div>
+    <div class="logo"><svg class="marchio" viewBox="19 27 240.5 55" role="img" aria-label="Muflone"><g fill="#ff3048"><path d="M53.6,52.7 53.2,49.2 52.5,45.8 51.5,42.6 49.4,38.1 47.1,34.9 44.8,32.6 42.9,31.2 39.4,29.5 37,28.9 34.5,28.6 31.6,28.9 29,29.7 27.2,30.6 24.7,32.6 23.1,34.6 22.2,36.2 21.2,39.2 20.9,41 20.9,43.5 21.3,46.1 22.1,48.5 23.3,50.7 24,51.7 26.1,53.7 28.1,54.9 30.1,55.7 32.8,56.1 35.5,55.7 36.6,55.3 38.1,54.4 39.4,53.2 40.5,51.5 41,49.6 41,48.2 40.7,47.1 39.7,45.3 37.6,43.9 35.5,43.7 33.8,44.2 33.3,44.7 33.2,46 33.9,47.1 34.6,47.3 36.2,47.2 36.7,47.6 36.9,49 36,50.4 34.3,51.2 32.7,51.3 31,50.8 29.1,49.5 27.6,47.5 27.1,46.5 26.6,44.5 26.6,42.1 27,40.2 28.2,38 29.8,36.4 31,35.8 33.1,35.3 34.7,35.3 36.1,35.6 37.9,36.3 39.8,37.6 41.2,39 43,41.7 44.1,44.4 45,47.6 45.6,53.3Z"/><path d="M54.4,52.7 54.8,49.2 55.5,45.8 56.5,42.6 58.6,38.1 60.9,34.9 63.2,32.6 65.8,30.8 68.7,29.5 71,28.9 73.5,28.6 76.4,28.9 79,29.7 80.8,30.6 83.3,32.6 85.8,36.2 86.8,39.2 87.1,41 87,44.8 86.1,48 85,50.2 84,51.7 81.9,53.7 80,54.9 77.9,55.7 75.2,56.1 72.5,55.7 71.4,55.3 69.9,54.4 68.6,53.2 67.5,51.5 67,49.6 67,48.2 67.3,47.1 68.3,45.3 70.3,43.9 72.5,43.7 74.2,44.2 74.7,44.7 74.8,46 74.1,47.1 73.4,47.3 71.8,47.2 71.3,47.6 71.1,48.9 72,50.4 73.7,51.2 75.3,51.3 77,50.8 78.7,49.7 80.4,47.5 80.9,46.5 81.4,44.5 81.5,42.9 81,40.2 79.8,38 78.2,36.4 77,35.8 74.9,35.3 73.3,35.3 71.9,35.6 70.1,36.3 68.2,37.6 66.8,39 65,41.7 63.9,44.4 63,47.6 62.4,53.3Z"/><path d="M35,56 C36.4,53.4 38.2,51.6 40,51.4 Q42.6,51.2 42.6,54.4 L42.6,80 L35,80 Z"/><path d="M73,56 C71.6,53.4 69.8,51.6 68,51.4 Q65.4,51.2 65.4,54.4 L65.4,80 L73,80 Z"/><path d="M45.6,48.5 Q54,44 62.4,48.5 L62.4,53 C62.4,62 60.9,70.5 58.6,77 C57.7,79.8 50.3,79.8 49.4,77 C47.1,70.5 45.6,62 45.6,53 Z M47.9,57.4 a2,2.2 0 1,0 4,0 a2,2.2 0 1,0 -4,0 Z M56.1,57.4 a2,2.2 0 1,0 4,0 a2,2.2 0 1,0 -4,0 Z " fill-rule="evenodd"/></g><g fill="#fff"><path d="M89,46 L96.6,46 L96.6,66.7 A5.7,5.7 0 0 0 107.9,66.7 L107.9,46 L115.5,46 L115.5,66.7 A13.3,13.3 0 0 1 89,66.7 Z" fill-rule="evenodd"/><path d="M120.1,46 L141.2,46 L141.2,53 L127.7,53 L127.7,58.7 L139.1,58.7 L139.1,65.7 L127.7,65.7 L127.7,80 L120.1,80 Z" fill-rule="evenodd"/><path d="M145.8,46 L153.4,46 L153.4,73 L166.2,73 L166.2,80 L145.8,80 Z" fill-rule="evenodd"/><path d="M185.4,46 L185.4,46 A14.6,14.6 0 0 1 200,60.6 L200,65.4 A14.6,14.6 0 0 1 185.4,80 L185.4,80 A14.6,14.6 0 0 1 170.8,65.4 L170.8,60.6 A14.6,14.6 0 0 1 185.4,46 Z M185.4,53.6 L185.4,53.6 A7,7 0 0 1 192.4,60.6 L192.4,65.4 A7,7 0 0 1 185.4,72.4 L185.4,72.4 A7,7 0 0 1 178.4,65.4 L178.4,60.6 A7,7 0 0 1 185.4,53.6 Z" fill-rule="evenodd"/><path d="M204.6,80 L204.6,46 L212.6,46 L224.2,65.7 L224.2,46 L231.8,46 L231.8,80 L223.9,80 L212.2,60.3 L212.2,80 Z" fill-rule="evenodd"/><path d="M236.4,46 L257.5,46 L257.5,53 L244,53 L244,58.7 L255.4,58.7 L255.4,65.7 L244,65.7 L244,73 L257.5,73 L257.5,80 L236.4,80 Z" fill-rule="evenodd"/></g></svg><small>Gestione</small></div>
     <div class="sp"></div>
     <div id="barra"></div>
   </div>

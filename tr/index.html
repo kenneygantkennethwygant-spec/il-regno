@@ -8,122 +8,169 @@
      Porte: link normali verso hdfilmcehennemi; Canlı TV: riquadri statici, lettore comune dopo la prima schermata, hls.js solo se serve.
      Per Muflone (pagina.js): #modal con classe open mentre il lettore è aperto, #closePlayer, data-t e data-i, #gruppi. Canali: tasks/2026-12-07-turco/canali-turchi.json -->
 <style>
-:root{--bg:#14070c;--s1:#22101a;--s3:#45252e;--plate:#2b161d;--text:#f4f4f2;--muted:#b2a5a9;--m3:#988a8f;--red:#ff3048;--gut:24px;--line:rgba(255,255,255,.1)}
+/* Marea (approvata da Lorenzo il 14/12): stessi colori, scritte e comandi della casa italiana; tavole in tasks/2026-12-08-design/tavole/marea/.
+   Porte a colori veri: il disegno intero sopra, il nome sotto nella targa; la porta scelta diventa una carta avorio (scala 1,06, filo del fondo).
+   Schede dei canali senza contenitore a riposo, avorio quando scelte. Ciò che si preme è alto almeno 64 px; la forma piccola la disegna ::before. */
+:root{--bg:#0e070b;--s1:#1a0d13;--text:#f4ede4;--muted:rgba(244,237,228,.7);--m3:rgba(244,237,228,.54);--ink:#1b0b12;--giu:#ddd0c2;--red:#ff3048;--gut:48px}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--text);font:15px/1.3 Roboto,system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font:14px/20px Roboto,system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 body.pl{overflow:hidden}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 70% 55% at 88% -12%,rgba(255,48,72,.2),transparent 70%),radial-gradient(ellipse 65% 50% at 0 110%,rgba(255,166,56,.18),transparent 70%),linear-gradient(180deg,#220b13,#170710 55%,#12060c)}
+body::before{content:"";position:fixed;top:0;right:0;bottom:0;left:0;z-index:-1;background:radial-gradient(70% 60% at 100% 0,rgba(74,22,38,.5),rgba(74,22,38,0) 70%),radial-gradient(60% 50% at 0 100%,rgba(58,15,29,.32),rgba(58,15,29,0) 70%),var(--bg)}
 button{font:inherit;color:inherit;cursor:pointer;margin:0;border:0;background:none;padding:0}
 a{color:inherit;text-decoration:none}
 [hidden]{display:none!important}
 :focus{outline:none}
-.top{height:80px;display:flex;align-items:center;justify-content:space-between;padding:0 32px}
-.marchio{font-size:26px;font-weight:800;letter-spacing:.5px}
-.marchio b{color:var(--red)}
-.lingua{height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.11);font-weight:500;display:flex;align-items:center}
-h1{margin:8px 32px 0;font-size:15px;font-weight:500;color:var(--muted)}
-.porte{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 32px 32px}
-.porta{position:relative;isolation:isolate;overflow:hidden;height:150px;border-radius:16px;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--s1)}
-.sf{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1}
-.porta:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(18,7,11,.84),rgba(18,7,11,.62) 32px,rgba(18,7,11,0) 56px)}
-.pn{font-size:16px;font-weight:600}
-.pd{font-size:12px;color:var(--muted);margin-top:2px}
-a:focus-visible,.ch:focus-visible{outline:0;box-shadow:0 0 0 3px #fff}
-a:hover,.ch:hover{box-shadow:0 0 0 2px rgba(255,48,72,.6)}
-.ch:focus-visible{background:var(--s3)}
-.tvz{margin:0 32px 28px}
-.titolo{display:flex;align-items:baseline;gap:10px;height:22px;margin-bottom:8px}
-.titolo h2{font-size:15px;font-weight:600;margin:0;position:relative}
-.titolo span{font-size:12px;color:var(--m3)}
-.tvz>.titolo{height:26px;margin-bottom:4px}
-.tvz>.titolo h2{font-size:19px;font-weight:700;padding-left:12px}
-.tvz>.titolo h2:before{content:"";position:absolute;left:0;top:3px;width:4px;height:19px;border-radius:2px;background:var(--red)}
+.ic{display:block;flex:none;width:16px;height:16px;overflow:visible}
+/* testata: marchio a sinistra, «Italiano» come azione silenziosa (solo scritta; la capsula avorio compare attorno quando è scelta) */
+.top{display:flex;align-items:center;justify-content:space-between;height:88px;padding:0 var(--gut)}
+.marchio{display:block;width:auto;height:22px}
+.lingua{position:relative;isolation:isolate;display:flex;align-items:center;height:64px;font-weight:500;transition:transform .12s}
+.lingua::before{content:"";position:absolute;z-index:-1;left:-14px;right:-14px;top:16px;bottom:16px;border-radius:16px;transition:background-color .12s}
+h1{margin:6px var(--gut) 0;font-size:20px;line-height:24px;font-weight:500;letter-spacing:-.01em}
+/* porte: tre per fila, una fascia per fila (angoli 14 fuori, 4 dentro) */
+.porte{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:4px;row-gap:14px;margin:14px var(--gut) 0;--alta:100px}
+.porta{position:relative;display:block;border-radius:14px;color:var(--text);transform-origin:50% 45%;transition:transform .12s,background-color .12s}
+.quadro{position:relative;display:block;height:var(--alta);overflow:hidden;border-radius:4px;background:var(--s1)}
+.porta:nth-child(3n+1) .quadro{border-radius:14px 4px 4px 14px}
+.porta:nth-child(3n) .quadro{border-radius:4px 14px 14px 4px}
+.quadro::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(244,237,228,.08);pointer-events:none}
+.sf{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
+.targa{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 14px;border-radius:0 0 14px 14px}
+.pn{min-width:0;font-size:20px;line-height:24px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vai{margin-left:auto;opacity:.55}
+/* Canlı TV */
+.tvz{margin:30px var(--gut) 48px}
+.titolo{display:flex;align-items:baseline;gap:10px}
+.titolo h2{margin:0;font-size:20px;line-height:24px;font-weight:500;letter-spacing:-.01em}
+.titolo span{font-size:14px;line-height:20px;color:var(--muted);font-variant-numeric:tabular-nums}
 .gruppo{margin-top:20px}
-.tvz>.gruppo:first-of-type{margin-top:10px}
-.griglia{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.ch{display:flex;align-items:center;gap:11px;height:64px;border-radius:14px;background:var(--s1);border:1px solid transparent;padding:0 10px 0 5px;min-width:0;width:100%;text-align:left}
-.plate{position:relative;flex:0 0 58px;height:54px;border-radius:10px;background:var(--plate);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.sg{font-size:10px;font-weight:800;line-height:1.05;text-align:center;color:#c9ccd6;padding:0 3px;overflow:hidden;max-height:50px;overflow-wrap:break-word}
-.plate img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;padding:4px;background:#ece8ea;opacity:0}
+.gruppo .titolo{gap:8px;margin-bottom:4px}
+.gruppo .titolo h2{font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.gruppo .titolo span{font-size:12px;line-height:16px;color:var(--m3)}
+.griglia{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px;margin:0 -12px}
+.ch{display:flex;align-items:center;gap:12px;width:100%;min-width:0;height:64px;padding:0 14px 0 12px;border-radius:16px;text-align:left;transition:transform .12s,background-color .12s}
+.plate{position:relative;display:flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:#f7f3ef;overflow:hidden}
+.plate img{position:absolute;left:5px;top:5px;width:30px;height:30px;object-fit:contain;opacity:0}
 .plate.ok img{opacity:1}
 .plate.ok .sg{visibility:hidden}
-.info{display:flex;flex-direction:column;min-width:0;line-height:1.15}
-.info b{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live{font-size:9px;letter-spacing:.05em;font-weight:600;color:var(--red)}
-/* lettore */
+.sg{max-width:36px;max-height:30px;overflow:hidden;font-size:10px;line-height:10px;font-weight:700;text-align:center;color:var(--ink);overflow-wrap:break-word}
+.info{display:flex;flex-direction:column;min-width:0}
+.info b{font-size:16px;line-height:20px;font-weight:500;letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{margin-top:2px;font-size:9px;line-height:12px;font-weight:500;letter-spacing:.05em;color:var(--red)}
+/* scelto (frecce di Muflone o puntatore) e premuto */
+.lingua:focus-visible,.porta:focus-visible,.ch:focus-visible{color:var(--ink)}
+.lingua:focus-visible{transform:scale(1.05)}
+.lingua:focus-visible::before{background:var(--text)}
+.porte .porta:focus-visible{z-index:2;background:var(--text);transform:scale(1.06);box-shadow:0 0 0 4px var(--bg)}
+.porte .porta:focus-visible .quadro{border-radius:14px 14px 0 0}
+.porte .porta:focus-visible .quadro::after{display:none}
+.porta:focus-visible .vai{opacity:1}
+.ch:focus-visible{background:var(--text);transform:scale(1.04)}
+.ch:focus-visible .live{color:#d0122c}
+.ch:focus-visible .plate{box-shadow:0 0 0 1px rgba(27,11,18,.12)}
+@media not all and (pointer:coarse){
+  .lingua:hover,.porta:hover,.ch:hover{color:var(--ink)}
+  .lingua:hover{transform:scale(1.05)}
+  .lingua:hover::before{background:var(--text)}
+  .porte .porta:hover{z-index:2;background:var(--text);transform:scale(1.06);box-shadow:0 0 0 4px var(--bg)}
+  .porte .porta:hover .quadro{border-radius:14px 14px 0 0}
+  .porte .porta:hover .quadro::after{display:none}
+  .porta:hover .vai{opacity:1}
+  .ch:hover{background:var(--text);transform:scale(1.04)}
+  .ch:hover .live{color:#d0122c}
+}
+.lingua:active,.porta:active,.ch:active{color:var(--ink)}
+.lingua:active{transform:scale(.97)}
+.lingua:active::before{background:var(--giu)}
+.porte .porta:active{z-index:2;background:var(--giu);transform:scale(1.02);box-shadow:0 0 0 4px var(--bg)}
+.porte .porta:active .quadro{border-radius:14px 14px 0 0}
+.ch:active{background:var(--giu);transform:scale(.97)}
+.ch:active .live{color:#d0122c}
+@media (max-width:900px){.griglia{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){
+  :root{--gut:20px}
+  .top{height:64px}
+  .marchio{height:20px}
+  .porte{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px;margin-top:12px;--alta:72px}
+  .porta:nth-child(2n+1) .quadro{border-radius:14px 4px 4px 14px}
+  .porta:nth-child(2n) .quadro{border-radius:4px 14px 14px 4px}
+  .targa{height:36px;padding:0 10px 0 12px}
+  .pn{font-size:17px;line-height:22px}
+  .vai{display:none}
+  .tvz{margin:26px var(--gut) 32px}
+  .griglia{grid-template-columns:1fr}
+}
+/* lettore, finché non arriva visione.js (che porta il resto dello stile): nero, nome e ✕ */
 #modal{--margine-lato:48px;display:none;position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:9999;font-size:16px;line-height:1.2}
 #modal.open{display:block}
-#modal :focus-visible{outline:3px solid var(--red);outline-offset:2px}
 body.pl>:not(#modal){visibility:hidden}body.pl::before{display:none}
 #video{position:absolute;top:0;left:0;width:100%;height:100%;background:#000;object-fit:contain}
-.barra{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:8px 48px;pointer-events:none}
-.nome{flex:1 1 0;min-width:0;padding-top:4px}
-.barra strong{font-size:17px;font-weight:700;text-shadow:0 2px 6px #000}
-#closePlayer{flex:none;pointer-events:auto;width:64px;height:64px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.6);font-size:22px}
-#ritenta{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:64px;padding:0 28px;border-radius:32px;background:var(--red);font-weight:600}
-@media (max-width:700px){
-  .top{height:60px;padding:0 16px}
-  h1{margin:4px 16px 0}
-  .porte{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 16px 24px}
-  .porta{height:120px;padding:12px}
-  .tvz{margin:0 16px 24px}
-  .griglia{grid-template-columns:1fr}
-  #modal{--margine-lato:16px;--gut:16px}
-  .barra{padding:8px 16px}
+.barra{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:22px var(--margine-lato) 0;pointer-events:none}
+.nome{flex:1 1 0;min-width:0;padding-top:10px}
+#titolo{display:block;font-size:19px;line-height:24px;font-weight:500;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#modal.manca #titolo{white-space:normal}
+#closePlayer{position:relative;isolation:isolate;flex:none;display:flex;align-items:center;justify-content:flex-end;width:64px;height:64px;padding:0 10px 0 0;color:var(--text);pointer-events:auto}
+#closePlayer::before{content:"";position:absolute;z-index:-1;right:0;top:12px;width:40px;height:40px;border-radius:50%;background:rgba(14,7,11,.46)}
+#closePlayer .ic{width:20px;height:20px}
+#ritenta{position:absolute;top:50%;left:50%;isolation:isolate;height:64px;padding:0 24px;transform:translate(-50%,-50%);color:var(--ink);font-size:16px;font-weight:500}
+#ritenta::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:8px;bottom:8px;border-radius:24px;background:var(--text)}
+@media (max-width:720px){
+  #modal{--margine-lato:20px}
+  .barra{padding-top:12px}
 }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="marchio">MUFLONE <b>TR</b></div>
+  <svg class="marchio" viewBox="19 27 240.5 55" role="img" aria-label="Muflone"><g fill="#ff3048"><path d="M53.6,52.7 53.2,49.2 52.5,45.8 51.5,42.6 49.4,38.1 47.1,34.9 44.8,32.6 42.9,31.2 39.4,29.5 37,28.9 34.5,28.6 31.6,28.9 29,29.7 27.2,30.6 24.7,32.6 23.1,34.6 22.2,36.2 21.2,39.2 20.9,41 20.9,43.5 21.3,46.1 22.1,48.5 23.3,50.7 24,51.7 26.1,53.7 28.1,54.9 30.1,55.7 32.8,56.1 35.5,55.7 36.6,55.3 38.1,54.4 39.4,53.2 40.5,51.5 41,49.6 41,48.2 40.7,47.1 39.7,45.3 37.6,43.9 35.5,43.7 33.8,44.2 33.3,44.7 33.2,46 33.9,47.1 34.6,47.3 36.2,47.2 36.7,47.6 36.9,49 36,50.4 34.3,51.2 32.7,51.3 31,50.8 29.1,49.5 27.6,47.5 27.1,46.5 26.6,44.5 26.6,42.1 27,40.2 28.2,38 29.8,36.4 31,35.8 33.1,35.3 34.7,35.3 36.1,35.6 37.9,36.3 39.8,37.6 41.2,39 43,41.7 44.1,44.4 45,47.6 45.6,53.3Z"/><path d="M54.4,52.7 54.8,49.2 55.5,45.8 56.5,42.6 58.6,38.1 60.9,34.9 63.2,32.6 65.8,30.8 68.7,29.5 71,28.9 73.5,28.6 76.4,28.9 79,29.7 80.8,30.6 83.3,32.6 85.8,36.2 86.8,39.2 87.1,41 87,44.8 86.1,48 85,50.2 84,51.7 81.9,53.7 80,54.9 77.9,55.7 75.2,56.1 72.5,55.7 71.4,55.3 69.9,54.4 68.6,53.2 67.5,51.5 67,49.6 67,48.2 67.3,47.1 68.3,45.3 70.3,43.9 72.5,43.7 74.2,44.2 74.7,44.7 74.8,46 74.1,47.1 73.4,47.3 71.8,47.2 71.3,47.6 71.1,48.9 72,50.4 73.7,51.2 75.3,51.3 77,50.8 78.7,49.7 80.4,47.5 80.9,46.5 81.4,44.5 81.5,42.9 81,40.2 79.8,38 78.2,36.4 77,35.8 74.9,35.3 73.3,35.3 71.9,35.6 70.1,36.3 68.2,37.6 66.8,39 65,41.7 63.9,44.4 63,47.6 62.4,53.3Z"/><path d="M35,56 C36.4,53.4 38.2,51.6 40,51.4 Q42.6,51.2 42.6,54.4 L42.6,80 L35,80 Z"/><path d="M73,56 C71.6,53.4 69.8,51.6 68,51.4 Q65.4,51.2 65.4,54.4 L65.4,80 L73,80 Z"/><path d="M45.6,48.5 Q54,44 62.4,48.5 L62.4,53 C62.4,62 60.9,70.5 58.6,77 C57.7,79.8 50.3,79.8 49.4,77 C47.1,70.5 45.6,62 45.6,53 Z M47.9,57.4 a2,2.2 0 1,0 4,0 a2,2.2 0 1,0 -4,0 Z M56.1,57.4 a2,2.2 0 1,0 4,0 a2,2.2 0 1,0 -4,0 Z " fill-rule="evenodd"/></g><g fill="#fff"><path d="M89,46 L96.6,46 L96.6,66.7 A5.7,5.7 0 0 0 107.9,66.7 L107.9,46 L115.5,46 L115.5,66.7 A13.3,13.3 0 0 1 89,66.7 Z" fill-rule="evenodd"/><path d="M120.1,46 L141.2,46 L141.2,53 L127.7,53 L127.7,58.7 L139.1,58.7 L139.1,65.7 L127.7,65.7 L127.7,80 L120.1,80 Z" fill-rule="evenodd"/><path d="M145.8,46 L153.4,46 L153.4,73 L166.2,73 L166.2,80 L145.8,80 Z" fill-rule="evenodd"/><path d="M185.4,46 L185.4,46 A14.6,14.6 0 0 1 200,60.6 L200,65.4 A14.6,14.6 0 0 1 185.4,80 L185.4,80 A14.6,14.6 0 0 1 170.8,65.4 L170.8,60.6 A14.6,14.6 0 0 1 185.4,46 Z M185.4,53.6 L185.4,53.6 A7,7 0 0 1 192.4,60.6 L192.4,65.4 A7,7 0 0 1 185.4,72.4 L185.4,72.4 A7,7 0 0 1 178.4,65.4 L178.4,60.6 A7,7 0 0 1 185.4,53.6 Z" fill-rule="evenodd"/><path d="M204.6,80 L204.6,46 L212.6,46 L224.2,65.7 L224.2,46 L231.8,46 L231.8,80 L223.9,80 L212.2,60.3 L212.2,80 Z" fill-rule="evenodd"/><path d="M236.4,46 L257.5,46 L257.5,53 L244,53 L244,58.7 L255.4,58.7 L255.4,65.7 L244,65.7 L244,73 L257.5,73 L257.5,80 L236.4,80 Z" fill-rule="evenodd"/></g></svg>
   <a class="lingua" href="../" data-t="lingua" data-i="it" onclick="try{localStorage.removeItem('ilregno.lingua')}catch(e){}">Italiano</a>
 </header>
 <h1>Film ve diziler</h1>
-<!-- #gruppi, data-t, data-i: le frecce di pagina.js -->
+<!-- #gruppi, data-t, data-i: le frecce di pagina.js. Porte: disegno a colori veri sopra, nome nella targa sotto, freccia «apri nel sito». -->
 <main id="gruppi"><nav class="porte" id="porte">
-  <a class="porta" data-t="sito" data-i="tr-film" href="https://www.hdfilmcehennemi.land/film-izle-1/"><img class="sf" src="../sezioni/film.svg" alt="" onerror="this.remove()"><span class="pn">Filmler</span><span class="pd">Tüm filmler</span></a>
-  <a class="porta" data-t="sito" data-i="tr-dizi" href="https://www.hdfilmcehennemi.land/dizi/"><img class="sf" src="../sezioni/serie.svg" alt="" onerror="this.remove()"><span class="pn">Diziler</span><span class="pd">Yabancı ve yerli diziler</span></a>
-  <a class="porta" data-t="sito" data-i="tr-yeni" href="https://www.hdfilmcehennemi.land/"><img class="sf" src="../sezioni/anime.svg" alt="" onerror="this.remove()"><span class="pn">Yeni eklenenler</span><span class="pd">Ana sayfa ve arama</span></a>
-  <a class="porta" data-t="sito" data-i="tr-dublaj" href="https://www.hdfilmcehennemi.land/turkce-dublaj-filmler-izle-1/"><img class="sf" src="../sezioni/film-palco.svg" alt="" onerror="this.remove()"><span class="pn">Türkçe dublaj</span><span class="pd">Dublajlı filmler</span></a>
-  <a class="porta" data-t="sito" data-i="tr-yerli" href="https://www.hdfilmcehennemi.land/yerli-film-izle-3/"><img class="sf" src="../sezioni/serie-palco.svg" alt="" onerror="this.remove()"><span class="pn">Yerli filmler</span><span class="pd">Türk sineması</span></a>
-  <a class="porta" data-t="sito" data-i="tr-bolum" href="https://www.hdfilmcehennemi.land/son-bolum-hd-izle-2/"><img class="sf" src="../sezioni/anime-palco.svg" alt="" onerror="this.remove()"><span class="pn">Son bölümler</span><span class="pd">Yeni dizi bölümleri</span></a>
+  <a class="porta" data-t="sito" data-i="tr-film" href="https://www.hdfilmcehennemi.land/film-izle-1/"><span class="quadro"><img class="sf" src="../sezioni/film.svg" alt="" onerror="this.remove()"></span><span class="targa"><span class="pn">Filmler</span><svg class="ic vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L16.6 7.4M9.2 6h8.8v8.8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></a>
+  <a class="porta" data-t="sito" data-i="tr-dizi" href="https://www.hdfilmcehennemi.land/dizi/"><span class="quadro"><img class="sf" src="../sezioni/serie.svg" alt="" onerror="this.remove()"></span><span class="targa"><span class="pn">Diziler</span><svg class="ic vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L16.6 7.4M9.2 6h8.8v8.8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></a>
+  <a class="porta" data-t="sito" data-i="tr-yeni" href="https://www.hdfilmcehennemi.land/"><span class="quadro"><img class="sf" src="../sezioni/anime.svg" alt="" style="object-position:50% 62%" onerror="this.remove()"></span><span class="targa"><span class="pn">Yeni eklenenler</span><svg class="ic vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L16.6 7.4M9.2 6h8.8v8.8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></a>
+  <a class="porta" data-t="sito" data-i="tr-dublaj" href="https://www.hdfilmcehennemi.land/turkce-dublaj-filmler-izle-1/"><span class="quadro"><img class="sf" src="../sezioni/film-palco.svg" alt="" onerror="this.remove()"></span><span class="targa"><span class="pn">Türkçe dublaj</span><svg class="ic vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L16.6 7.4M9.2 6h8.8v8.8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></a>
+  <a class="porta" data-t="sito" data-i="tr-yerli" href="https://www.hdfilmcehennemi.land/yerli-film-izle-3/"><span class="quadro"><img class="sf" src="../sezioni/serie-palco.svg" alt="" onerror="this.remove()"></span><span class="targa"><span class="pn">Yerli filmler</span><svg class="ic vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L16.6 7.4M9.2 6h8.8v8.8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></a>
+  <a class="porta" data-t="sito" data-i="tr-bolum" href="https://www.hdfilmcehennemi.land/son-bolum-hd-izle-2/"><span class="quadro"><img class="sf" src="../sezioni/anime-palco.svg" alt="" onerror="this.remove()"></span><span class="targa"><span class="pn">Son bölümler</span><svg class="ic vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L16.6 7.4M9.2 6h8.8v8.8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></a>
 </nav>
 <section class="tvz" id="tv"><div class="titolo"><h2>Canlı TV</h2><span>19 kanal</span></div>
 <div class="gruppo"><div class="titolo"><h2>Genel</h2><span>8 kanal</span></div><div class="griglia">
-<button class="ch" data-t="canale" data-i="trt1" data-u="https://tv-trt1.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT 1</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/TRT_1_logo_%282021-%29.svg/960px-TRT_1_logo_%282021-%29.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT 1</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="trtturk" data-u="https://tv-trtturk.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Türk</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/TRT_T%C3%BCrk_logo.svg/960px-TRT_T%C3%BCrk_logo.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Türk</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="trtavaz" data-u="https://tv-trtavaz.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Avaz</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/TRT_Avaz_logo.svg/960px-TRT_Avaz_logo.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Avaz</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="a2" data-u="https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/a2tv/a2tv.m3u8"><span class="plate"><span class="sg">A2</span><img src="https://iatv.tmgrup.com.tr/site/v2/a2tv/i/a2tv-logo.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>A2</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="showturk" data-u="https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showturk/showturk.m3u8"><span class="plate"><span class="sg">Show Türk</span><img src="https://i.imgur.com/fdZpGDj.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Show Türk</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="showtv" data-u="https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showtv/showtv_1080p.m3u8"><span class="plate"><span class="sg">Show TV</span><img src="https://i.imgur.com/1l7SCCu.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Show TV</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="now" data-u="https://uycyyuuzyh.turknet.ercdn.net/nphindgytw/nowtv/nowtv_720p.m3u8"><span class="plate"><span class="sg">NOW</span><img src="https://i.imgur.com/5EYjWK7.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>NOW</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="kanal7" data-u="https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8"><span class="plate"><span class="sg">Kanal 7</span><img src="https://i.imgur.com/0gq9xOm.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Kanal 7</b><span class="live">&#9679; CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trt1" data-u="https://tv-trt1.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT 1</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/85/TRT_1_logo_%282021-%29.svg/960px-TRT_1_logo_%282021-%29.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT 1</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trtturk" data-u="https://tv-trtturk.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Türk</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/d/d2/TRT_T%C3%BCrk_logo.svg/960px-TRT_T%C3%BCrk_logo.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Türk</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trtavaz" data-u="https://tv-trtavaz.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Avaz</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/54/TRT_Avaz_logo.svg/960px-TRT_Avaz_logo.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Avaz</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="a2" data-u="https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/a2tv/a2tv.m3u8"><span class="plate"><span class="sg">A2</span><img src="https://iatv.tmgrup.com.tr/site/v2/a2tv/i/a2tv-logo.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>A2</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="showturk" data-u="https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showturk/showturk.m3u8"><span class="plate"><span class="sg">Show Türk</span><img src="https://i.imgur.com/fdZpGDj.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Show Türk</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="showtv" data-u="https://rmtftbjlne.turknet.ercdn.net/bpeytmnqyp/showtv/showtv_1080p.m3u8"><span class="plate"><span class="sg">Show TV</span><img src="https://i.imgur.com/1l7SCCu.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Show TV</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="now" data-u="https://uycyyuuzyh.turknet.ercdn.net/nphindgytw/nowtv/nowtv_720p.m3u8"><span class="plate"><span class="sg">NOW</span><img src="https://i.imgur.com/5EYjWK7.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>NOW</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="kanal7" data-u="https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8"><span class="plate"><span class="sg">Kanal 7</span><img src="https://i.imgur.com/0gq9xOm.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Kanal 7</b><span class="live">CANLI</span></span></button>
 </div></div>
 <div class="gruppo"><div class="titolo"><h2>Haber</h2><span>7 kanal</span></div><div class="griglia">
-<button class="ch" data-t="canale" data-i="trthaber" data-u="https://tv-trthaber.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Haber</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/TRT_Haber_Eyl%C3%BCl_2020_Logo.svg/960px-TRT_Haber_Eyl%C3%BCl_2020_Logo.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Haber</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="ahaber" data-u="https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/ahaber/ahaber.m3u8"><span class="plate"><span class="sg">A Haber</span><img src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Ahaber_Logo.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>A Haber</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="haberturk" data-u="https://tv.ensonhaber.com/haberturk/haberturk.m3u8"><span class="plate"><span class="sg">Habertürk</span><img src="https://i.imgur.com/6Tw3rUp.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Habertürk</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="haberglobal" data-u="https://tv.ensonhaber.com/haberglobal/haberglobal.m3u8"><span class="plate"><span class="sg">Haber Global</span><img src="https://i.imgur.com/fu6XeGS.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Haber Global</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="halktv" data-u="https://halktv-live.daioncdn.net/halktv/halktv.m3u8"><span class="plate"><span class="sg">Halk TV</span><img src="https://i.imgur.com/xM0HA30.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Halk TV</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="tr24" data-u="https://tv.ensonhaber.com/tv24/tv24.m3u8"><span class="plate"><span class="sg">TR24</span><img src="https://i.imgur.com/8FO41es.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TR24</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="flashhaber" data-u="https://b01c02nl.mediatriple.net/videoonlylive/mtyycglqauzjhlive/broadcast_67c053c48829f.smil/playlist.m3u8"><span class="plate"><span class="sg">Flash Haber</span></span><span class="info"><b>Flash Haber</b><span class="live">&#9679; CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trthaber" data-u="https://tv-trthaber.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Haber</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/7/72/TRT_Haber_Eyl%C3%BCl_2020_Logo.svg/960px-TRT_Haber_Eyl%C3%BCl_2020_Logo.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Haber</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="ahaber" data-u="https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/ahaber/ahaber.m3u8"><span class="plate"><span class="sg">A Haber</span><img src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Ahaber_Logo.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>A Haber</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="haberturk" data-u="https://tv.ensonhaber.com/haberturk/haberturk.m3u8"><span class="plate"><span class="sg">Habertürk</span><img src="https://i.imgur.com/6Tw3rUp.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Habertürk</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="haberglobal" data-u="https://tv.ensonhaber.com/haberglobal/haberglobal.m3u8"><span class="plate"><span class="sg">Haber Global</span><img src="https://i.imgur.com/fu6XeGS.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Haber Global</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="halktv" data-u="https://halktv-live.daioncdn.net/halktv/halktv.m3u8"><span class="plate"><span class="sg">Halk TV</span><img src="https://i.imgur.com/xM0HA30.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>Halk TV</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="tr24" data-u="https://tv.ensonhaber.com/tv24/tv24.m3u8"><span class="plate"><span class="sg">TR24</span><img src="https://i.imgur.com/8FO41es.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TR24</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="flashhaber" data-u="https://b01c02nl.mediatriple.net/videoonlylive/mtyycglqauzjhlive/broadcast_67c053c48829f.smil/playlist.m3u8"><span class="plate"><span class="sg">Flash Haber</span></span><span class="info"><b>Flash Haber</b><span class="live">CANLI</span></span></button>
 </div></div>
 <div class="gruppo"><div class="titolo"><h2>Spor</h2><span>1 kanal</span></div><div class="griglia">
-<button class="ch" data-t="canale" data-i="aspor" data-u="https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8"><span class="plate"><span class="sg">A Spor</span><img src="https://i.imgur.com/ZhkZzLf.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>A Spor</b><span class="live">&#9679; CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="aspor" data-u="https://rnttwmjcin.turknet.ercdn.net/lcpmvefbyo/aspor/aspor.m3u8"><span class="plate"><span class="sg">A Spor</span><img src="https://i.imgur.com/ZhkZzLf.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>A Spor</b><span class="live">CANLI</span></span></button>
 </div></div>
 <div class="gruppo"><div class="titolo"><h2>Çocuk</h2><span>2 kanal</span></div><div class="griglia">
-<button class="ch" data-t="canale" data-i="trtcocuk" data-u="https://tv-trtcocuk.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Çocuk</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/TRT_%C3%87ocuk_logo_%282021%29.svg/960px-TRT_%C3%87ocuk_logo_%282021%29.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Çocuk</b><span class="live">&#9679; CANLI</span></span></button>
-<button class="ch" data-t="canale" data-i="trtdiyanetcocuk" data-u="https://tv-trtdiyanetcocuk.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Diyanet Çocuk</span><img src="https://i.imgur.com/8PmXz9t.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Diyanet Çocuk</b><span class="live">&#9679; CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trtcocuk" data-u="https://tv-trtcocuk.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Çocuk</span><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/1a/TRT_%C3%87ocuk_logo_%282021%29.svg/960px-TRT_%C3%87ocuk_logo_%282021%29.svg.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Çocuk</b><span class="live">CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trtdiyanetcocuk" data-u="https://tv-trtdiyanetcocuk.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Diyanet Çocuk</span><img src="https://i.imgur.com/8PmXz9t.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Diyanet Çocuk</b><span class="live">CANLI</span></span></button>
 </div></div>
 <div class="gruppo"><div class="titolo"><h2>Müzik</h2><span>1 kanal</span></div><div class="griglia">
-<button class="ch" data-t="canale" data-i="trtmuzik" data-u="https://tv-trtmuzik.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Müzik</span><img src="https://i.imgur.com/JgUzRH8.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Müzik</b><span class="live">&#9679; CANLI</span></span></button>
+<button class="ch" data-t="canale" data-i="trtmuzik" data-u="https://tv-trtmuzik.medya.trt.com.tr/master.m3u8"><span class="plate"><span class="sg">TRT Müzik</span><img src="https://i.imgur.com/JgUzRH8.png" loading="lazy" referrerpolicy="no-referrer" alt="" onload="this.parentNode.className+=' ok'" onerror="this.remove()"></span><span class="info"><b>TRT Müzik</b><span class="live">CANLI</span></span></button>
 </div></div>
 </section></main>
 
 <div id="modal">
   <video id="video" playsinline></video>
-  <div class="barra"><div class="nome"><strong id="titolo"></strong></div><button id="closePlayer" aria-label="Kapat">&#10005;</button></div>
+  <div class="barra"><div class="nome"><strong id="titolo"></strong></div><button id="closePlayer" aria-label="Kapat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.3 6.3l11.4 11.4M17.7 6.3L6.3 17.7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
 </div>
 
 <script>
@@ -135,7 +182,7 @@ window.canaliTV={recuperaHls:true,controllaDiretta:true,testi:{
   pausa:"Duraklat",riprendi:"Devam et",fermo:"Duraklatıldı",riconnessione:"Yeniden bağlanılıyor…",lenta:"Bağlantı yavaş, yükleniyor…",
   audio:"Ses",ricomincia:"Baştan izle",diretta:"Canlı yayına dön",vivo:"● Canlı",ritardo:t=>t.replace(" min"," dk").replace(" s"," sn")+" geride",
   riprova:"Tekrar dene",chiudi:"Kapat",errore:(nome,k)=>nome+" şu anda kullanılamıyor (kod "+k+")",
-  caduta:nome=>nome+" yanıt vermiyor",tentativi:"3 kez yeniden denendi (kod V05)",lingua:"tr-TR",fuso:"Europe/Istanbul"
+  caduta:nome=>nome+" yanıt vermiyor",tentativi:"3 kez yeniden denendi (kod V05)",lingua:"tr-TR",fuso:"Europe/Istanbul",live:"Canlı"
 }};
 let cur=null, fonte=null, pos=0, tb=0, atteso=0, ritento="?tr";
 const carica=f=>{

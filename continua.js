@@ -22,27 +22,29 @@ const lista=f=>{
 // ---------- stile (si aggiunge qui perché la prima schermata non lo paga) ----------
 const css=document.createElement("style");
 css.textContent=`
-.ct{position:relative;min-width:0}.ct>.ch{width:100%}
-.cv{position:relative;overflow:hidden}
-.crsotto{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.visto-l{position:absolute;left:0;bottom:0;height:3px;background:var(--red)}
-.cop{flex:0 0 auto;width:36px;height:54px;margin:0 11px;border-radius:4px;overflow:hidden;background:var(--plate)}
-.cop img{display:block;width:36px;height:54px;object-fit:cover}
-.cx{position:absolute;right:0;top:0;width:52px;height:64px;display:flex;align-items:center;justify-content:center;border:0;border-radius:28px;background:none;font-size:20px;color:var(--muted)}
-#cron .gruppi{padding:0 32px}#cron .gruppo{margin-top:14px}#cron .gruppo h2{margin:0 0 10px;font-size:15px}#cron .gruppo h2 span{font-weight:400;color:var(--m3);margin-left:6px}
-#cron .griglia{grid-template-columns:repeat(2,minmax(0,1fr))}
-#cron .ch{height:88px;gap:14px;padding:0 56px 0 8px;content-visibility:visible}
-#cron .ct{display:flex;border-radius:14px;background:var(--s1)}
-#cron .ct>.ch{flex:1;width:auto;min-width:0;padding-right:8px;background:none;border-radius:14px 0 0 14px}
-#cron .ct>.ch:focus-visible{background:var(--s3)}
-#cron .cx{position:static;flex:none;height:88px;width:56px;display:flex}
-.th{position:relative;flex:none;width:128px;height:72px;border-radius:8px;overflow:hidden}
+#cron .gruppi{padding:0 var(--gut)}
+#cron .gruppo{margin-top:14px}
+#cron h2{margin:0 0 10px;font-size:16px;font-weight:500}
+#cron h2 span{font-size:14px;font-weight:400;color:var(--muted);margin-left:8px}
+#cron .griglia{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+#cron .ct{display:flex;align-items:center}
+#cron .cv{position:relative;flex:1;min-width:0;height:88px;padding:8px;content-visibility:visible}
+#cron .cx,.nuova .cx{position:static;flex:none;width:52px;display:grid;place-items:center}
+#cron .cx{border-radius:50%;border:8px solid transparent;background-clip:padding-box}
+.th{position:relative;flex:none;width:128px;height:72px;border-radius:10px;overflow:hidden;background:var(--s1)}
 .th img,.th .targa{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover}
-.sopra{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#cron .info b{font-size:16px;font-weight:700;margin:2px 0 3px}
-#cron .crsotto{display:flex;gap:6px;align-items:center}#cron .crsotto>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:700px){#cron .gruppi{padding:0 16px}#cron .griglia{grid-template-columns:1fr}#cron .ch{height:80px}#cron .cx{height:80px}.th{width:112px;height:63px}}
-.ct .plate{margin-right:0}
+.visto-l{position:absolute;left:8px;bottom:2px;height:3px;max-width:calc(100% - 16px);background:var(--red);border-radius:2px}
+.sopra,.crsotto{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cron .info b{margin:2px 0}
+#cron .cv:focus-visible,#cron .cx:focus-visible,#cron .crtop:focus-visible,.sc button:focus-visible{background-color:var(--text);color:var(--ink);outline:none}
+#cron .cv:focus-visible span{color:inherit}
+@media(max-width:700px){
+  #cron .griglia{grid-template-columns:1fr}
+  #cron .cv{height:80px;padding:0;gap:10px}
+  .th{width:min(30vw,112px);height:min(16.875vw,63px)}
+  #cron .cx{width:44px}
+  #cron .cv:focus-visible{padding:0 6px}
+}
 .nuova{margin:12px var(--gut) 0;display:flex;align-items:center;gap:12px;padding:0 6px 0 18px;min-height:44px;border-radius:14px;border:1px solid rgba(255,48,72,.45);background:#160c10;font-size:16px;font-weight:600}
 .nuova.chiudi{min-height:64px;padding:0 0 0 18px;line-height:1.3}
 .nuova .cx{position:static;margin-left:auto;flex:none}
@@ -51,17 +53,17 @@ css.textContent=`
 #cron{display:none}
 body.cr #cron{display:block}
 body.cr .top,body.cr #gruppi,body.cr #avviso,body.cr .nuova,body.cr .fondo:not(.crf){display:none}
-.crtop{height:64px;display:flex;align-items:center;gap:6px;margin:8px 32px 0;padding:0 18px 0 6px;border-radius:32px;font-size:19px;font-weight:800}
+.crtop{height:64px;display:flex;align-items:center;gap:6px;margin:8px var(--gut) 0;padding:0 14px;border-radius:32px;font-size:20px;font-weight:500}
 @media(max-width:700px){.crtop{margin:8px 16px 0}}
 .crtop span{font-size:30px;font-weight:400;margin-top:-4px}
 @media(min-width:701px){#cron .crf{justify-content:flex-start}}
-.cancella{height:64px;padding:0 26px;border-radius:999px;border:1px solid rgba(255,48,72,.5);background:#26121a;font-size:15px;font-weight:700;color:#ff6b7c}
+.cancella{height:64px;padding:0 26px;border-radius:999px;background:var(--line);font-size:16px;font-weight:500;color:#ff8592}
 #crconf,#uso{position:fixed;top:0;left:0;right:0;bottom:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(20,7,12,.9)}
 #uso{z-index:60;background:var(--bg);overflow:auto}   /* pieno, non al 92% come sulla tavola: sotto non si deve leggere la pagina, e la chiavetta non la mescola */
-.sc{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;max-width:560px;padding:28px 32px;border-radius:20px;background:#26121a}
-.sc p{width:100%;margin:0 0 4px;text-align:center;font-size:19px;font-weight:700}.sc p.n{font-size:15px;font-weight:400;color:var(--muted)}
-.sc button{height:64px;min-width:160px;padding:0 28px;border-radius:999px;border:1px solid var(--line);background:#2e1820;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center}
-.sc .rosso{background:var(--red);border-color:var(--red);color:#fff}
+.sc{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;max-width:560px;padding:28px 32px;border-radius:20px;background:var(--s1)}
+.sc p{width:100%;margin:0 0 4px;text-align:center;font-size:20px;font-weight:500}.sc p.n{font-size:15px;font-weight:400;color:var(--muted)}
+.sc button{height:64px;min-width:160px;padding:0 28px;border-radius:999px;border:8px solid transparent;background:var(--line);background-clip:padding-box;font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center}
+.sc .rosso{color:#ff8592}
 .gcol{display:flex;flex-direction:column;gap:6px;width:720px;max-width:100%;margin:auto}
 .gcol .gt{margin:0 0 10px;font-size:19px;font-weight:800}
 .gr{display:flex;align-items:center;gap:16px;min-height:48px;font-size:16px;line-height:1.3}
@@ -103,18 +105,8 @@ function sito(h){
   return{nome:n.charAt(0).toUpperCase()+n.slice(1),sg:n.slice(0,2).toUpperCase()};
 }
 const hostDi=u=>{try{return new URL(u).hostname}catch(e){return""}};
-const placca=sg=>`<span class="plate ${sg.length<=2?"s1":"s"+Math.min(sg.length,5)}"><span class="sg">${esc(sg)}</span></span>`;
 const hm=m=>m<60?String(m):Math.floor(m/60)+" h"+(m%60?" "+String(m%60).padStart(2,"0"):"");
 const tempo=e=>{const p=Math.floor(e.secondi/60); return (p<60?p+" min":hm(p)+" min")+" di "+hm(Math.round(e.durata/60))};
-// il titolo della pagina non dice la puntata: sta nell'indirizzo (?s=1&e=5)
-function titolo(e){
-  let t=e.titolo.trim()||sito(e.sito||hostDi(e.pagina)).nome;
-  try{
-    const q=new URL(e.pagina).searchParams, s=q.get("s"), p=q.get("e");
-    if(/^\d{1,3}$/.test(s)&&/^\d{1,3}$/.test(p)&&!/\bS\d+\s*E\d+\b/i.test(t))t+=` · S${+s} E${+p}`;
-  }catch(x){}
-  return t;
-}
 // una scheda della sezione: immagine (copertina, o la targa del suo mondo, o l'icona di One Pace), in piccolo la serie o il
 // mondo, in grande la puntata o il titolo (parti() di index.html, come il palco), sotto il minuto o «visto» e il sito,
 // la linea rossa di quanto è visto; ✕ per toglierla, sulla TV e sul telefono.
@@ -159,7 +151,7 @@ function apriCron(){
 }
 document.body.insertAdjacentHTML("beforeend",
   `<section id="cron"><button class="crtop" id="crtorna"><span>‹</span> Continua a guardare</button><div class="gruppi" id="crl"></div>`+
-  `<div class="fondo crf" style="padding-top:20px"><button class="cancella" id="crvuota">Cancella tutto</button></div></section>`+
+  `<div class="fondo crf"><button class="cancella" id="crvuota">Cancella tutto</button></div></section>`+
   `<div id="scelta" hidden><div id="crconf" hidden role="dialog" aria-label="Cancellare la cronologia"><div class="sc"><p>Cancellare tutta la cronologia?</p><p class="n" id="crn"></p><button class="rosso" id="crsi">Sì, cancella</button><button id="crno">No</button></div></div></div>`);
 // La conferma e «Come si usa» condividono #scelta. Anche le app già installate limitano le frecce a questo contenitore.
 const conf=on=>{if(on){const n=lista("cronologia").length, e=n-document.querySelectorAll("#crl .cv").length; $("#crn").textContent=n===1?"Si cancella 1 voce.":`Si cancellano ${n} voci`+(e>0?`, anche le ${e} che qui non si vedono.`:".")}
@@ -251,7 +243,7 @@ const giu0=u=>htt(u)&&(strato?giu(u):location.href=u);
 function togli(b){
   const x=b.dataset.x, w=b.dataset.w, i=[...document.querySelectorAll("#crl .cx")].indexOf(b);
   try{w!==undefined?B.togliDaCronologia(x,w):B.togliDaCronologia(x)}catch(e){console.error("D04 Muflone.togliDaCronologia() è fallita",e)}
-  if(document.body.classList.contains("cr")){if(!cronologia())return giu(); const n=document.querySelectorAll("#crl .cv"), f=n[Math.min(Math.max(i,0),n.length-1)]||$("#crvuota"); if(f)f.focus({preventScroll:true})}
+  if(document.body.classList.contains("cr")){if(!cronologia())return giu(); const n=document.querySelectorAll("#crl .cv"), f=n[Math.min(Math.max(i,0),n.length-1)]||$("#crvuota"); if(f)f.focus()}
 }
 
 // ---------- avvio ----------
