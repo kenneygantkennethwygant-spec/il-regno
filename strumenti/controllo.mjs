@@ -213,6 +213,40 @@ export const FONTI_CANALE = {
   serie: 'https://t.me/s/streaming_community',
 };
 
+// Le due famiglie hanno cataloghi e annunci indipendenti. Una correzione manuale
+// su un altro sito o percorso non può diventare una richiesta al canale.
+export function canaleConfigurato(id, url) {
+  if (!Object.hasOwn(FONTI_CANALE, id)) return null;
+  const m = /^https:\/\/(?:www\.)?(streamingcommunityz|streaming-community)\.[a-z]{2,63}(\/.*)$/.exec(url);
+  if (!m) return null;
+  const z = m[1] === 'streamingcommunityz';
+  const percorso = id === 'film' ? (z ? '/it/movies' : '/film') : (z ? '/it/tv-shows' : '/series');
+  if (m[2] !== percorso) return null;
+  return z ? 'https://t.me/s/Streaming_community_sito' : FONTI_CANALE[id];
+}
+
+// Segui una catena esplicita di sostituzioni a partire dalla voce configurata.
+// Un annuncio precedente a un cambio manuale, sconnesso o circolare non vale.
+export function destinazioneAnnunciata(id, url, html) {
+  if (!canaleConfigurato(id, url)) return null;
+  const iniziale = hostDi(url);
+  let corrente = iniziale;
+  const visti = new Set([iniziale]);
+  for (const pezzo of String(html || '').split('tgme_widget_message_text').slice(1)) {
+    const testo = pezzo.split('tgme_widget_message_footer')[0].replace(/<[^>]*>/g, ' ').replaceAll('[.]', '.');
+    const m = /Bloccati:\s*([\s\S]*?)Nuovo:\s*([\w.-]+)(?=\s|$)/i.exec(testo);
+    if (!m || !m[1].toLowerCase().split(/[\s•,;]+/).includes(corrente)) continue;
+    const host = m[2].toLowerCase().replace(/^www\./, '');
+    if (!/^(streamingcommunityz|streaming-community)\.[a-z]{2,63}$/.test(host) ||
+        !nomeUguale(url, 'https://' + host) || visti.has(host) ||
+        /\.(localhost|local|internal|onion|invalid|test|example|home|lan|arpa|alt)$/.test(host)) return null;
+    visti.add(host);
+    corrente = host;
+  }
+  return corrente !== iniziale && corrente === hostDaCanale(html)?.replace(/^www\./, '')
+    ? indirizzoSostituto(url, corrente) : null;
+}
+
 /** L'host annunciato dopo «Nuovo:» nell'ultimo messaggio del canale che ne ha uno, minuscolo, o null. Dei messaggi non si legge altro. */
 export function hostDaCanale(html) {
   let host = null;
@@ -457,12 +491,23 @@ async function daElencoUfficiale(url, fonte) {
  * dell'indirizzo dei dati (cambia la sola estensione) e diverso dal suo, che risponde 200 senza rimandare altrove, o 403
  * (dall'estero questi siti rifiutano i server: non verificabile, e Muflone lo riprova da casa).
  */
-async function daCanale(url, pagina) {
+// Il canale mostra solo gli ultimi messaggi. Se il primo cambio non è più
+// visibile, riparti dall'ultimo annuncio vincolato alla stessa voce di v2.
+export function proseguiAnnunci(id, url, html, precedente) {
+  const diretta = destinazioneAnnunciata(id, url, html);
+  if (diretta || precedente?.sostituisce !== url || precedente.fonte !== 'canale' ||
+      !canaleConfigurato(id, url) || canaleConfigurato(id, precedente.nuovo) !== canaleConfigurato(id, url)) return diretta;
+  const prossima = destinazioneAnnunciata(id, precedente.nuovo, html);
+  return prossima && hostDi(prossima) !== hostDi(url) ? prossima : null;
+}
+
+async function daCanale(id, url, precedente) {
+  const pagina = canaleConfigurato(id, url);
+  if (!pagina) return null;
   const canale = await conRiprova(() => prendi(pagina, TEMPO_SITO, 262144));
   if (canale.errore || canale.stato !== 200) return null;
-  const host = hostDaCanale(canale.corpo);
-  if (!host || host.replace(/^www\./, '') === hostDi(url) || !nomeUguale(url, `https://${host}/`)) return null;
-  const nuovo = indirizzoSostituto(url, host);
+  const nuovo = proseguiAnnunci(id, url, canale.corpo, precedente);
+  if (!nuovo) return null;
   const r = await conRiprova(() => prendi(nuovo, TEMPO_SITO));
   if (r.errore) return null;
   if (r.stato === 403) return nuovo;
@@ -487,7 +532,7 @@ async function soloIndirizzi() {
   let cambiato = false;
   for (const s of v2.siti) {
     if (!Object.hasOwn(FONTI_CANALE, s.id)) continue;
-    const nuovo = await daCanale(s.url, FONTI_CANALE[s.id]).catch(() => null);
+    const nuovo = await daCanale(s.id, s.url, stato.siti[s.id]).catch(() => null);
     const voce = stato.siti[s.id];
     if (!nuovo || (voce && voce.nuovo === nuovo && voce.sostituisce === s.url)) continue;
     stato.siti[s.id] = voceDaCanale(voce, s.url, nuovo);
@@ -515,7 +560,7 @@ async function controllaSiti(siti, statoIeri) {
       if (nuovo) voce = { ok: true, nuovo, sostituisce: s.url, fonte: 'ufficiale' };
     }
     if (Object.hasOwn(FONTI_CANALE, s.id)) {
-      const nuovo = await daCanale(s.url, FONTI_CANALE[s.id]).catch(() => null);
+      const nuovo = await daCanale(s.id, s.url, statoIeri.siti?.[s.id]).catch(() => null);
       if (nuovo) voce = voceDaCanale(voce, s.url, nuovo);
     }
     return { id: s.id, voce, dettaglio };
